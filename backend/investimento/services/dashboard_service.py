@@ -101,19 +101,8 @@ class DashboardInvestimentoService:
         allocation_by_category = {}
 
         for a in ativos:
-            # Cálculos refeitos baseados nas cotações em cache para evitar queries nos properties do Model
-            val_investido = (
-                (a.quantidade * a.preco_medio)
-                if a.quantidade and a.preco_medio
-                else Decimal(0)
-            )
-
-            if a.cotacao_recente is not None:
-                val_atual = a.quantidade * a.cotacao_recente
-                a.cotacao_atual_cache = a.cotacao_recente
-            else:
-                val_atual = val_investido
-                a.cotacao_atual_cache = None
+            val_investido, val_atual = self._investido_e_atual(a)
+            a.cotacao_atual_cache = a.cotacao_recente
 
             # Injetando propriedades para os templates
             a.cached_valor_atual = val_atual
@@ -147,27 +136,9 @@ class DashboardInvestimentoService:
         category_labels = list(allocation_by_category.keys())
         category_values = list(allocation_by_category.values())
 
-        transacoes_qs = Transacao.objects.filter(usuario=self.user)
-        if self.carteira_id:
-            transacoes_qs = transacoes_qs.filter(carteira_id=self.carteira_id)
-
-        # Rentabilidade Global otimizada (apenas 1 query agrupada).
-        agregados = transacoes_qs.values("tipo").annotate(total=Sum("valor_total"))
-
-        totais = {linha["tipo"]: (linha["total"] or Decimal(0)) for linha in agregados}
-        total_compras = totais.get(Transacao.TIPO_COMPRA, Decimal(0))
-        total_vendas = totais.get(Transacao.TIPO_VENDA, Decimal(0))
-        total_dividendos = totais.get(Transacao.TIPO_DIVIDENDO, Decimal(0))
-        transf_entrada = totais.get(Transacao.TIPO_TRANSF_ENTRADA, Decimal(0))
-        transf_saida = totais.get(Transacao.TIPO_TRANSF_SAIDA, Decimal(0))
-
-        # Capital posto *nesta* custódia. Ignorar as pernas da transferência dava lucro
-        # fantasma dos dois lados; subtrair a saída mantém o consolidado intacto.
-        capital_aportado = total_compras + transf_entrada - transf_saida
-
-        total_rentabilidade = (
-            total_patrimonio + total_vendas + total_dividendos
-        ) - capital_aportado
+        total_rentabilidade, capital_aportado, total_dividendos = self._rentabilidade(
+            total_patrimonio
+        )
         total_rentabilidade_percentual = 0
         if capital_aportado > 0:
             total_rentabilidade_percentual = (
@@ -196,6 +167,57 @@ class DashboardInvestimentoService:
             "performance_monthly": performance_monthly,
             "rentabilidade_mensal": rentabilidade_mensal,
         }
+
+    def rentabilidade_total(self) -> Decimal:
+        """Lucro ou prejuízo acumulado a mercado, sem montar o resto do dashboard.
+
+        O relatório anual só precisa deste número. Pedir `obter_dados_dashboard()` para
+        isso recalculava os snapshots e as séries mensais que ele descartava.
+
+        Returns:
+            Decimal: (patrimônio + vendas + proventos) - capital aportado.
+        """
+        total_patrimonio = sum(
+            (self._investido_e_atual(a)[1] for a in self.ativos_a_mercado()), Decimal(0)
+        )
+        return self._rentabilidade(total_patrimonio)[0]
+
+    @staticmethod
+    def _investido_e_atual(ativo) -> tuple[Decimal, Decimal]:
+        """Custo e valor a mercado de um ativo anotado por `ativos_a_mercado`.
+
+        Sem cotação, o valor a mercado cai para o custo — a posição aparece com
+        rentabilidade zero, em vez de sumir do patrimônio.
+        """
+        investido = (
+            ativo.quantidade * ativo.preco_medio
+            if ativo.quantidade and ativo.preco_medio
+            else Decimal(0)
+        )
+        if ativo.cotacao_recente is None:
+            return investido, investido
+        return investido, ativo.quantidade * ativo.cotacao_recente
+
+    def _rentabilidade(self, total_patrimonio: Decimal) -> tuple[Decimal, Decimal, Decimal]:
+        """Soma as ordens por tipo (1 query) e devolve rentabilidade, capital e proventos."""
+        transacoes_qs = Transacao.objects.filter(usuario=self.user)
+        if self.carteira_id:
+            transacoes_qs = transacoes_qs.filter(carteira_id=self.carteira_id)
+
+        agregados = transacoes_qs.values("tipo").annotate(total=Sum("valor_total"))
+        totais = {linha["tipo"]: (linha["total"] or Decimal(0)) for linha in agregados}
+        total_vendas = totais.get(Transacao.TIPO_VENDA, Decimal(0))
+        total_dividendos = totais.get(Transacao.TIPO_DIVIDENDO, Decimal(0))
+
+        # Capital posto *nesta* custódia. Ignorar as pernas da transferência dava lucro
+        # fantasma dos dois lados; subtrair a saída mantém o consolidado intacto.
+        capital_aportado = (
+            totais.get(Transacao.TIPO_COMPRA, Decimal(0))
+            + totais.get(Transacao.TIPO_TRANSF_ENTRADA, Decimal(0))
+            - totais.get(Transacao.TIPO_TRANSF_SAIDA, Decimal(0))
+        )
+        rentabilidade = (total_patrimonio + total_vendas + total_dividendos) - capital_aportado
+        return rentabilidade, capital_aportado, total_dividendos
 
     def _alocacao_por_carteira(self) -> tuple[list[str], list[float]]:
         """Distribui o patrimônio a mercado entre as carteiras do usuário.

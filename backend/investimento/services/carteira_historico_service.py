@@ -10,13 +10,33 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Sum
 
 from investimento.models import Ativo, CarteiraHistorico, Cotacao, Transacao
+
+
+CAMPOS_VALOR = (
+    "patrimonio",
+    "total_compras",
+    "total_vendas",
+    "total_dividendos",
+    "rentabilidade",
+    "rentabilidade_percentual",
+)
+# Quantum de cada coluna: compara o recalculado com o gravado na mesma precisão
+_QUANTUM = {
+    campo: Decimal(1).scaleb(-CarteiraHistorico._meta.get_field(campo).decimal_places)
+    for campo in CAMPOS_VALOR
+}
+
+
+def _quantizar(campo: str, valor: Decimal) -> Decimal:
+    """Arredonda como o Postgres grava `numeric` (meio para longe do zero)."""
+    return Decimal(valor).quantize(_QUANTUM[campo], rounding=ROUND_HALF_UP)
 
 
 @dataclass(frozen=True)
@@ -43,20 +63,30 @@ class CarteiraHistoricoService:
         """Inicializa o serviço de histórico atribuindo o investidor e a carteira em foco."""
         self.user = user
         self.carteira_id = carteira_id
+        self._linhas_cache: list[dict] | None = None
 
     def atualizar(self, *, ate_data: date | None = None) -> HistoricoUpdateResult:
-        """Gera e grava snapshots diários na base de dados de forma incremental.
+        """Recalcula os snapshots diários e grava só os que mudaram.
 
-        Calcula de forma atômica e linear o patrimônio a mercado, o somatório de custos
-        de aquisição (compras), resgates (vendas), proventos e rentabilidade diária,
-        uma série por carteira.
+        Calcula de forma linear o patrimônio a mercado, o somatório de custos de
+        aquisição (compras), resgates (vendas), proventos e rentabilidade diária, uma
+        série por carteira.
+
+        A série inteira é sempre recalculada em memória — é barato e não depende de
+        ninguém avisar o que mudou (signal esquecido, restore de backup, cotação
+        corrigida à mão). O caro era gravar: este método roda em todo GET do dashboard,
+        que o telão chama em ciclo, e reescrevia todas as linhas dia×carteira a cada
+        leitura. Agora cada linha recalculada é comparada com a gravada na precisão
+        da coluna, e só as diferentes vão para o `bulk_update`. Sem transação nem
+        cotação nova, a chamada termina sem nenhuma escrita.
 
         Args:
             ate_data: Data limite de encerramento. Defaults to date.today().
 
         Returns:
-            HistoricoUpdateResult: Estatísticas contendo criados, atualizados e limites temporais.
+            HistoricoUpdateResult: Linhas criadas, linhas realmente alteradas e a janela calculada.
         """
+        self._linhas_cache = None
         transacoes = list(
             Transacao.objects.filter(usuario=self.user)
             .select_related("ativo")
@@ -82,10 +112,10 @@ class CarteiraHistoricoService:
             cotacoes_by_date.setdefault(d, []).append((ativo_id, valor))
 
         existing = {
-            (row["carteira_id"], row["data"]): row["id"]
+            (row[1], row[2]): (row[0], row[3:])
             for row in CarteiraHistorico.objects.filter(
                 usuario=self.user, data__gte=start_date, data__lte=end_date
-            ).values("id", "carteira_id", "data")
+            ).values_list("id", "carteira_id", "data", *CAMPOS_VALOR)
         }
 
         # Indexa por carteira e, dentro dela, por data.
@@ -114,16 +144,7 @@ class CarteiraHistoricoService:
                 CarteiraHistorico.objects.bulk_create(to_create, batch_size=500)
             if to_update:
                 CarteiraHistorico.objects.bulk_update(
-                    to_update,
-                    fields=[
-                        "patrimonio",
-                        "total_compras",
-                        "total_vendas",
-                        "total_dividendos",
-                        "rentabilidade",
-                        "rentabilidade_percentual",
-                    ],
-                    batch_size=500,
+                    to_update, fields=list(CAMPOS_VALOR), batch_size=500
                 )
 
         return HistoricoUpdateResult(
@@ -142,7 +163,7 @@ class CarteiraHistoricoService:
         preco_medio_by_ativo: dict[int, Decimal],
         start_date: date,
         end_date: date,
-        existing: dict[tuple[int, date], int],
+        existing: dict[tuple[int, date], tuple[int, tuple[Decimal, ...]]],
         to_create: list[CarteiraHistorico],
         to_update: list[CarteiraHistorico],
     ) -> None:
@@ -206,29 +227,42 @@ class CarteiraHistoricoService:
             if total_compras > 0:
                 rentabilidade_percentual = (rentabilidade / total_compras) * Decimal(100)
 
-            obj = CarteiraHistorico(
-                usuario=self.user,
-                carteira_id=carteira_id,
-                data=cur,
-                patrimonio=patrimonio,
-                total_compras=total_compras,
-                total_vendas=total_vendas,
-                total_dividendos=total_dividendos,
-                rentabilidade=rentabilidade,
-                rentabilidade_percentual=rentabilidade_percentual,
-            )
+            calculados = {
+                "patrimonio": patrimonio,
+                "total_compras": total_compras,
+                "total_vendas": total_vendas,
+                "total_dividendos": total_dividendos,
+                "rentabilidade": rentabilidade,
+                "rentabilidade_percentual": rentabilidade_percentual,
+            }
+            valores = {campo: _quantizar(campo, v) for campo, v in calculados.items()}
 
-            existing_id = existing.get((carteira_id, cur))
-            if existing_id:
-                obj.id = existing_id
-                to_update.append(obj)
-            else:
-                to_create.append(obj)
+            gravado = existing.get((carteira_id, cur))
+            if gravado is None:
+                to_create.append(
+                    CarteiraHistorico(usuario=self.user, carteira_id=carteira_id, data=cur, **valores)
+                )
+            elif gravado[1] != tuple(valores[c] for c in CAMPOS_VALOR):
+                to_update.append(
+                    CarteiraHistorico(
+                        id=gravado[0], usuario=self.user, carteira_id=carteira_id, data=cur, **valores
+                    )
+                )
 
             cur += one_day
 
     def _linhas_diarias(self) -> list[dict]:
-        """Devolve a série diária já no recorte pedido — uma carteira, ou a soma delas.
+        """Devolve a série diária, lida uma vez por instância (até o próximo `atualizar`).
+
+        O dashboard pede a série mensal e a matriz de rentabilidade no mesmo request;
+        sem a memória, o GROUP BY diário rodava duas vezes.
+        """
+        if self._linhas_cache is None:
+            self._linhas_cache = self._consultar_linhas_diarias()
+        return self._linhas_cache
+
+    def _consultar_linhas_diarias(self) -> list[dict]:
+        """Consulta a série diária já no recorte pedido — uma carteira, ou a soma delas.
 
         Sem filtro, soma as carteiras por dia e **recalcula** a rentabilidade a partir
         dos totais somados. Somar a coluna `rentabilidade` das partes daria o mesmo
