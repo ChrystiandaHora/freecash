@@ -47,6 +47,7 @@ from core.serializers import (
 )
 from core.services import metas_service
 from core.services.categoria_service import resolver_categoria_por_nome
+from core.services.executivo_service import MovimentoExecutivo
 from core.services.dashboard_helper import (
     totals_for_range_competencia,
     pct_change,
@@ -1350,9 +1351,7 @@ class RelatoriosDREAPIView(APIView):
             ).aggregate(total=Sum('valor_total'))['total'] or Decimal('0.00')
 
             from investimento.services.dashboard_service import DashboardInvestimentoService
-            inv_service = DashboardInvestimentoService(usuario)
-            inv_data = inv_service.obter_dados_dashboard()
-            rentabilidade = Decimal(str(inv_data.get("total_rentabilidade", 0.0)))
+            rentabilidade = DashboardInvestimentoService(usuario).rentabilidade_total()
         except Exception:
             # O relatório segue com investimentos zerados, mas a falha fica registrada
             logger.exception("Falha ao somar investimentos do relatório anual de %s.", ano)
@@ -1455,6 +1454,8 @@ class ExecutiveBIDashboardAPIView(APIView):
             meses_val = 12
 
         series_inv = inv_service.series_mensal(meses=meses_val)
+        # Todo o movimento em duas consultas; cada mês abaixo sai de somas em memória
+        movimento = MovimentoExecutivo.do_usuario(usuario)
         
         # Se não houver histórico de investimentos, gera os últimos N meses com base em hoje
         if not series_inv:
@@ -1494,7 +1495,7 @@ class ExecutiveBIDashboardAPIView(APIView):
             custodia_values.append(custodia)
             
             # Liquidez Física (Acumulado de caixa até este mês)
-            liquidez = saldo_liquidez_ate(usuario, dt)
+            liquidez = movimento.liquidez_ate(dt)
             liquidez_values.append(liquidez)
             
             # Patrimônio Líquido Real = Liquidez Física + Custódia
@@ -1513,53 +1514,16 @@ class ExecutiveBIDashboardAPIView(APIView):
             dt = datetime.strptime(dt_str, "%Y-%m-%d").date()
             label = f"{meses_nomes_pt[dt.month]}/{str(dt.year)[2:]}"
             
-            # Receitas e Despesas ocorridas DE FATO dentro deste mês
-            contas_mes = Conta.objects.filter(
-                usuario=usuario,
-                transacao_realizada=True,
-                data_realizacao__year=dt.year,
-                data_realizacao__month=dt.month
-            ).filter(
-                Q(cartao__isnull=True) | Q(eh_fatura_cartao=True)
-            )
-            
-            rec_mes = float(contas_mes.filter(tipo=Conta.TIPO_RECEITA).aggregate(s=Coalesce(Sum('valor'), Decimal('0.0'))).get('s') or 0.0)
-            desp_mes = float(contas_mes.filter(tipo=Conta.TIPO_DESPESA).aggregate(s=Coalesce(Sum('valor'), Decimal('0.0'))).get('s') or 0.0)
+            # Receitas e despesas realizadas DE FATO dentro deste mês
+            rec_mes = float(movimento.receitas.no_mes(dt))
+            desp_mes = float(movimento.despesas.no_mes(dt))
             saldo_mes = rec_mes - desp_mes
-            
-            # Aportes em investimentos efetuados no mês
-            from investimento.models import Transacao as TransacaoInv
-            compras_mes = float(TransacaoInv.objects.filter(
-                usuario=usuario,
-                tipo=TransacaoInv.TIPO_COMPRA,
-                data__year=dt.year,
-                data__month=dt.month
-            ).aggregate(s=Coalesce(Sum('valor_total'), Decimal('0.0'))).get('s') or 0.0)
-            
-            vendas_mes = float(TransacaoInv.objects.filter(
-                usuario=usuario,
-                tipo=TransacaoInv.TIPO_VENDA,
-                data__year=dt.year,
-                data__month=dt.month
-            ).aggregate(s=Coalesce(Sum('valor_total'), Decimal('0.0'))).get('s') or 0.0)
-            
-            aportes_mes = compras_mes - vendas_mes
 
-            # Proventos recebidos no mês
-            proventos_mes = float(TransacaoInv.objects.filter(
-                usuario=usuario,
-                tipo=TransacaoInv.TIPO_DIVIDENDO,
-                data__year=dt.year,
-                data__month=dt.month
-            ).aggregate(s=Coalesce(Sum('valor_total'), Decimal('0.0'))).get('s') or 0.0)
+            # Aportes líquidos e proventos do mês; o acumulado (snowball) vai até a data do ponto
+            aportes_mes = float(movimento.compras.no_mes(dt)) - float(movimento.vendas.no_mes(dt))
+            proventos_mes = float(movimento.proventos.no_mes(dt))
+            proventos_acum_mes = float(movimento.proventos.ate(dt))
 
-            # Proventos acumulados até este mês (Snowball)
-            proventos_acum_mes = float(TransacaoInv.objects.filter(
-                usuario=usuario,
-                tipo=TransacaoInv.TIPO_DIVIDENDO,
-                data__lte=dt
-            ).aggregate(s=Coalesce(Sum('valor_total'), Decimal('0.0'))).get('s') or 0.0)
-            
             proventos_acumulados_series.append(proventos_acum_mes)
             
             tabela_dre.append({
