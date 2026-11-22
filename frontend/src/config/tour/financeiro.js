@@ -208,12 +208,12 @@ export const toursDeFinanceiro = {
     {
       alvo: 'transacoes-periodo',
       titulo: 'Escolha o mês',
-      texto: 'O extrato mostra um mês por vez. Ao sair do mês atual, aparece um atalho para voltar a ele.',
+      texto: 'O extrato mostra um mês por vez. Anterior, Atual e Próximo trocam com um toque; Personalizado… abre qualquer mês.',
     },
     {
       alvo: 'transacoes-resumo',
       titulo: 'Entradas, saídas e saldo',
-      texto: 'Somam o que a tabela está mostrando. Filtre por categoria e veja quanto ela pesou no mês.',
+      texto: 'Os números ao lado do período somam o que a tabela está mostrando. Filtre por categoria e veja quanto ela pesou no mês.',
     },
     {
       alvo: 'transacoes-tabela',
