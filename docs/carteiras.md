@@ -161,6 +161,35 @@ patrimônio da custódia é avaliado pelo custo dela, e não pelo preço médio
 consolidado do ativo. Usar o consolidado atribuiria à carteira um custo que não é o
 dela: quem comprou a 30 na XP e a 40 no Inter veria as duas avaliadas a 33,33.
 
+### Recalcular tudo, gravar só a diferença
+
+`atualizar()` roda em todo GET do dashboard de investimentos, que o telão chama em
+ciclo, e também no dashboard executivo. Até a versão anterior, cada chamada
+regravava **todas** as linhas dia×carteira desde a primeira transação. Com três anos
+e três carteiras, eram cerca de 3.300 `UPDATE` por leitura, sem que nada tivesse
+mudado.
+
+A série continua sendo recalculada inteira em memória. Esse cálculo é barato (um
+laço em Python sobre dias e ativos) e não depende de nenhum aviso sobre o que mudou.
+O que mudou é a gravação: cada linha recalculada é arredondada para a precisão da
+coluna, com a mesma regra de meio para longe do zero que o Postgres usa em `numeric`,
+e comparada com a linha gravada. Só as diferentes vão para o `bulk_update`.
+`HistoricoUpdateResult.updated` passou a contar apenas as linhas que de fato mudaram.
+
+A alternativa descartada era marcar nos signals de `Transacao` e `Cotacao` a data
+mais antiga alterada e recalcular só a partir dela. Isso economizaria o laço, mas
+criaria um estado a mais que pode envelhecer: um restore de backup, uma cotação
+corrigida no admin ou um `bulk_create` não disparam signal, e o histórico ficaria
+errado sem que nada acusasse. Comparar o resultado com o que está gravado é correto
+por construção.
+
+Na mesma passada, `_linhas_diarias` ficou memorizada por instância (o dashboard lia a
+série diária duas vezes no mesmo request), e o relatório anual passou a pedir só
+`DashboardInvestimentoService.rentabilidade_total()`, em vez do dashboard inteiro.
+`investimento/tests/test_historico_incremental.py` cobre esse comportamento: a segunda
+chamada não escreve nada, e uma transação retroativa ou uma cotação nova levam ao
+mesmo resultado de um recálculo do zero.
+
 ---
 
 ## O Horizonte de Saldos
