@@ -1,9 +1,7 @@
 @import "tailwindcss";
 
-/* Restaura dark mode por classe (.dark), como o tailwind.config.js já previa
-   com darkMode: ["class"] — no Tailwind v4 (CSS-first) isso não é lido
-   automaticamente, então sem esta linha todo `dark:` do projeto reagia só à
-   preferência de SO/navegador, nunca ao toggle manual de tema do app. */
+/* Dark mode por classe (.dark): no Tailwind v4 o padrão é a preferência do SO,
+   e sem esta linha o toggle manual de tema do app não teria efeito. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
@@ -26,6 +24,15 @@
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
+  /* Semânticos: entrada/saída de dinheiro e estados; use no lugar das cores emerald e red fixas */
+  --color-positive: hsl(var(--positive));
+  --color-negative: hsl(var(--negative));
+  --color-warning: hsl(var(--warning));
+  --color-success: hsl(var(--positive));
+  --color-danger: hsl(var(--negative));
+  --font-sans: "Plus Jakarta Sans", "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Outfit", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --shadow-card: 0 1px 2px hsl(0 0% 0% / 0.04), 0 4px 16px -4px hsl(0 0% 0% / 0.08);
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
@@ -62,6 +69,11 @@
   --ring: 204 100% 40%;
 
   --radius: 0.5rem; /* Menor radius para look mais flat/limpo */
+
+  /* Texto sobre o card branco: todos acima de 4.5:1 */
+  --positive: 163 94% 24%;       /* #047857, 5.5:1 */
+  --negative: 0 74% 42%;         /* #b91c1c, 6.5:1 */
+  --warning: 26 90% 37%;         /* #b45309, 5.0:1 */
 
   /* ── Escala divergente do heatmap de calendário (Simulador de Gastos) ──────
      Azul = saldo positivo, vermelho = saldo negativo, cinza neutro no zero.
@@ -113,6 +125,11 @@
   --border: 0 0% 18%;
   --input: 0 0% 18%;
   --ring: 204 100% 40%;
+
+  /* Texto sobre o card #171717: todos acima de 4.5:1 */
+  --positive: 158 64% 52%;       /* #34d399 */
+  --negative: 0 91% 71%;         /* #f87171 */
+  --warning: 43 96% 56%;         /* #fbbf24 */
 
   /* Heatmap no escuro: os mesmos dois matizes, redegrauados para o card #171717.
      A âncora inverte — quanto maior a magnitude, mais claro o degrau. */
