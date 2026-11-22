@@ -26,6 +26,7 @@ import { KpisTelao } from '../components/telao/KpisTelao';
 import { TabelaAtivosTelao } from '../components/telao/TabelaAtivosTelao';
 import { DonutAlocacao } from '../components/telao/DonutAlocacao';
 import { SinaisTelao } from '../components/telao/SinaisTelao';
+import { rotuloCarteira } from '../lib/painelInvestimentos';
 
 // Fonte-base: fixa no celular; no desktop/TV segue o menor entre altura e largura
 const ESCALA = 'text-[15px] lg:text-[length:clamp(12px,min(1.7vh,1.05vw),28px)]';
@@ -36,7 +37,7 @@ export default function Telao() {
   const { emTelaCheia, suportado, entrar, sair } = useTelaCheia();
   const { telao, dashboard, sinais, sincronizacao } = useTelao(carteiraId);
 
-  const escopo = carteiraSelecionada ? `Carteira ${carteiraSelecionada.nome}` : 'Consolidado de todas as carteiras';
+  const escopo = carteiraSelecionada ? rotuloCarteira(carteiraSelecionada.nome) : 'Consolidado de todas as carteiras';
   const atualizadoEm = telao.data?.cotacoes_atualizadas_em ?? null;
   const momentoAtualizacao = formatarAtualizacao(atualizadoEm);
   const listaSinais = sinais.data?.sinais ?? [];
