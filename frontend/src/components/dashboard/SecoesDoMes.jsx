@@ -7,27 +7,6 @@ import Chart from 'react-apexcharts';
 
 import { opcoesBaseGrafico, paletaGrafico } from '../../lib/chartTheme';
 import { larguraDivergente, numero } from '../../lib/dashboard';
-import { cn } from '../../lib/utils';
-
-/**
- * Seção com índice "01", "02"… na mesma linha do título, e o conteúdo na largura toda.
- *
- * @param {{indice: number, titulo: string, children: React.ReactNode}} props Demais atributos (ex.: `data-tour`) vão para a `<section>`.
- */
-export function SecaoNumerada({ indice, titulo, children, className, ...resto }) {
-  const id = `secao-painel-${indice}`;
-  return (
-    <section {...resto} aria-labelledby={id} className={cn('min-w-0 space-y-4 border-t border-border pt-6', className)}>
-      <h2 id={id} className="font-display flex items-baseline gap-3 text-xl font-semibold tracking-tight">
-        <span className="text-sm font-semibold text-muted-foreground tabular-nums" aria-hidden="true">
-          {String(indice).padStart(2, '0')}
-        </span>
-        {titulo}
-      </h2>
-      {children}
-    </section>
-  );
-}
 
 /** Linha de receitas e despesas por dia de competência. */
 export function RitmoDoMes({ grafico, tema, formatarMoeda, chave }) {
@@ -51,35 +30,8 @@ export function RitmoDoMes({ grafico, tema, formatarMoeda, chave }) {
       <Chart key={chave} options={opcoes} series={[
         { name: 'Receitas', data: grafico.receitas },
         { name: 'Despesas', data: grafico.despesas },
-      ]} type="line" height={230} />
+      ]} type="line" height={200} />
     </figure>
-  );
-}
-
-/** Barra empilhada de 100% com a participação das categorias, e a legenda com valores. */
-export function ParaOndeFoi({ categorias, tema, formatarMoeda }) {
-  const cores = paletaGrafico(tema).categorias;
-  if (!categorias.length) {
-    return <p className="text-muted-foreground">Nenhum gasto registrado no período.</p>;
-  }
-  return (
-    <>
-      <div className="flex h-4 overflow-hidden rounded-full" role="img" aria-label="Participação de cada categoria nas despesas">
-        {categorias.map((item, i) => (
-          <div key={item.nome} style={{ width: `${numero(item.pct)}%`, background: cores[i % cores.length] }} />
-        ))}
-      </div>
-      <ul className="grid gap-x-8 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
-        {categorias.map((item, i) => (
-          <li key={item.nome} className="flex items-baseline gap-3 text-sm">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: cores[i % cores.length] }} aria-hidden="true" />
-            <span className="flex-1 truncate">{item.nome}</span>
-            <span className="font-semibold tabular-nums">{formatarMoeda(item.valor)}</span>
-            <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">{numero(item.pct).toFixed(0)}%</span>
-          </li>
-        ))}
-      </ul>
-    </>
   );
 }
 
@@ -132,7 +84,8 @@ function FaixaMeses({ projetado, formatarMoeda }) {
 
 function TabelaMeses({ projetado, formatarMoeda }) {
   return (
-    <table className="w-full text-sm lg:hidden">
+    <div className="tabela-moldura lg:hidden">
+    <table className="tabela">
       <caption className="sr-only">Receitas, despesas e saldo por mês</caption>
       <thead>
         <tr className="text-left text-xs text-muted-foreground">
@@ -170,5 +123,6 @@ function TabelaMeses({ projetado, formatarMoeda }) {
         })}
       </tbody>
     </table>
+    </div>
   );
 }

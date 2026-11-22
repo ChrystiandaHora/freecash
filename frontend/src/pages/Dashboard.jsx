@@ -17,7 +17,11 @@ import { AlertTriangle, RefreshCw } from 'lucide-react';
 import api from '../services/api';
 import { Button } from '../components/ui/Button';
 import SeletorPeriodo from '../components/dashboard/SeletorPeriodo';
-import { ParaOndeFoi, ProximosMeses, RitmoDoMes, SecaoNumerada } from '../components/dashboard/SecoesDoMes';
+import { ProximosMeses, RitmoDoMes } from '../components/dashboard/SecoesDoMes';
+import { BarraParticipacao } from '../components/ui/BarraParticipacao';
+import { CabecalhoPagina } from '../components/ui/CabecalhoPagina';
+import { FaixaNumeros } from '../components/ui/FaixaNumeros';
+import { Secao } from '../components/ui/Secao';
 import { useMoeda } from '../hooks/useMoeda';
 import { useTheme } from '../context/ThemeProvider';
 import { formatarPercentual, normalizarDashboard, resumoDoMes } from '../lib/dashboard';
@@ -44,24 +48,6 @@ function FraseDoMes({ dados, formatarMoeda }) {
         <>fechou <span className="text-negative underline decoration-4 underline-offset-8">{formatarMoeda(valor)}</span> no vermelho.</>
       )}
     </>
-  );
-}
-
-function NumerosRapidos({ dados, formatarMoeda }) {
-  const itens = [
-    ['Taxa de poupança', typeof dados.taxa_poupanca === 'number' ? formatarPercentual(dados.taxa_poupanca, { sinal: false }) : '—'],
-    ['Média por dia', formatarMoeda(dados.media_gasto_dia)],
-    ['Maior foco', dados.top_categoria?.nome ?? '—'],
-  ];
-  return (
-    <dl className="grid grid-cols-3 gap-4 border-y border-border py-4">
-      {itens.map(([rotulo, valor]) => (
-        <div key={rotulo} className="min-w-0">
-          <dt className="text-xs text-muted-foreground">{rotulo}</dt>
-          <dd className="font-display mt-1 truncate text-base font-semibold tabular-nums">{valor}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }
 
@@ -111,56 +97,57 @@ export default function Dashboard() {
   // No desktop (lg+) o painel cabe numa tela 16:9: abertura em faixa, 01 e 02 lado a lado, 03 em linha
   return (
     <div className="mx-auto max-w-[100rem] space-y-8 pb-16 lg:space-y-6">
-      <header className="grid gap-6 lg:grid-cols-12 lg:items-start lg:gap-x-12">
-        <div data-tour="dashboard-resumo" className="space-y-3 lg:col-span-7 xl:col-span-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">{dados.periodo_label}</p>
-          <h1 className="font-display max-w-4xl text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl xl:text-[2.6rem]">
-            <FraseDoMes dados={dados} formatarMoeda={formatarMoeda} />
-          </h1>
-          {!vazio && (
-            <p className="max-w-2xl text-base text-muted-foreground">
-              Em relação ao mês anterior, as receitas variaram {formatarPercentual(dados.receitas_pct)} e as
-              despesas, {formatarPercentual(dados.despesas_pct)}.
-            </p>
-          )}
-        </div>
-
-        <div className="space-y-5 lg:col-span-5 xl:col-span-4">
-          <SeletorPeriodo
-            periodo={periodo}
-            mesPersonalizado={mesPersonalizado}
-            onPeriodo={setPeriodo}
-            onMesPersonalizado={setMesPersonalizado}
-          />
-
-          <NumerosRapidos dados={dados} formatarMoeda={formatarMoeda} />
-
-          {fora?.total > 0 && (
-            <aside data-tour="dashboard-fora-orcamento" className="border-l-4 border-warning pl-4 text-sm">
-              <p>
-                <strong>{formatarMoeda(fora.total)}</strong> saíram por eventos fora do orçamento (
-                {fora.eventos?.map((e) => e.evento_nome).join(', ')}) e não entram nas médias acima.{' '}
-                <button type="button" onClick={() => navigate('/eventos')} className="font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">
-                  Ver eventos
-                </button>
-              </p>
-            </aside>
-          )}
-        </div>
-      </header>
+      <CabecalhoPagina
+        data-tour="dashboard-resumo"
+        tituloGrande
+        chamada={dados.periodo_label}
+        titulo={<FraseDoMes dados={dados} formatarMoeda={formatarMoeda} />}
+        descricao={!vazio && (
+          <>
+            Em relação ao mês anterior, as receitas variaram {formatarPercentual(dados.receitas_pct)} e as
+            despesas, {formatarPercentual(dados.despesas_pct)}.
+          </>
+        )}
+        lateral={(
+          <>
+            <SeletorPeriodo
+              periodo={periodo}
+              mesPersonalizado={mesPersonalizado}
+              onPeriodo={setPeriodo}
+              onMesPersonalizado={setMesPersonalizado}
+            />
+            <FaixaNumeros itens={[
+              { rotulo: 'Taxa de poupança', valor: typeof dados.taxa_poupanca === 'number' ? formatarPercentual(dados.taxa_poupanca, { sinal: false }) : '—' },
+              { rotulo: 'Média por dia', valor: formatarMoeda(dados.media_gasto_dia) },
+              { rotulo: 'Maior foco', valor: dados.top_categoria?.nome ?? '—' },
+            ]} />
+            {fora?.total > 0 && (
+              <aside data-tour="dashboard-fora-orcamento" className="border-l-4 border-warning pl-4 text-sm">
+                <p>
+                  <strong>{formatarMoeda(fora.total)}</strong> saíram por eventos fora do orçamento (
+                  {fora.eventos?.map((e) => e.evento_nome).join(', ')}) e não entram nas médias acima.{' '}
+                  <button type="button" onClick={() => navigate('/eventos')} className="font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">
+                    Ver eventos
+                  </button>
+                </p>
+              </aside>
+            )}
+          </>
+        )}
+      />
 
       <div className="grid gap-8 lg:grid-cols-12 lg:gap-x-12 lg:gap-y-6">
-        <SecaoNumerada indice={1} titulo="O ritmo do mês" data-tour="dashboard-fluxo-diario" className="lg:col-span-7">
+        <Secao indice={1} titulo="O ritmo do mês" data-tour="dashboard-fluxo-diario" className="lg:col-span-7">
           <RitmoDoMes grafico={dados.grafico_diario} tema={resolvedTheme} formatarMoeda={formatarMoeda} chave={`ritmo-${chaveGrafico}`} />
-        </SecaoNumerada>
+        </Secao>
 
-        <SecaoNumerada indice={2} titulo="Para onde foi o dinheiro" data-tour="dashboard-maiores-gastos" className="lg:col-span-5">
-          <ParaOndeFoi categorias={dados.breakdown_despesas} tema={resolvedTheme} formatarMoeda={formatarMoeda} />
-        </SecaoNumerada>
+        <Secao indice={2} titulo="Para onde foi o dinheiro" data-tour="dashboard-maiores-gastos" className="lg:col-span-5">
+          <BarraParticipacao itens={dados.breakdown_despesas} tema={resolvedTheme} formatarMoeda={formatarMoeda} rotulo="Participação de cada categoria nas despesas" textoVazio="Nenhum gasto registrado no período." />
+        </Secao>
 
-        <SecaoNumerada indice={3} titulo="Os próximos meses" data-tour="dashboard-projecao" className="lg:col-span-12">
+        <Secao indice={3} titulo="Os próximos meses" data-tour="dashboard-projecao" className="lg:col-span-12">
           <ProximosMeses projetado={dados.grafico_projetado} formatarMoeda={formatarMoeda} />
-        </SecaoNumerada>
+        </Secao>
       </div>
     </div>
   );
