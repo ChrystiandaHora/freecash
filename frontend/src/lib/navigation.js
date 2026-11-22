@@ -75,3 +75,19 @@ export function getRouteTitle(pathname, index) {
   return hit ? (hit.item.docTitle ?? hit.item.name) : 'FreeCash';
 }
 
+
+const semAcento = (texto) => texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+/**
+ * Filtra itens de navegação por nome, descrição ou grupo, sem acento e sem caixa.
+ * Usado pela busca rápida (⌘K) da barra.
+ *
+ * @param {string} termo
+ * @param {Array<{name: string, descricao?: string, grupo?: string}>} itens
+ * @returns {Array} Os itens que contêm o termo; todos, se o termo for vazio.
+ */
+export function buscarItens(termo, itens) {
+  const t = semAcento(termo.trim());
+  if (!t) return itens;
+  return itens.filter((i) => semAcento(`${i.name} ${i.descricao ?? ''} ${i.grupo ?? ''}`).includes(t));
+}

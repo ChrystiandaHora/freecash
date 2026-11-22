@@ -1,13 +1,15 @@
 /**
- * Barra de navegação superior com mega-menu (estilo apple.com).
+ * Barra de navegação superior: links diretos, painel "Mais" e busca rápida.
  *
- * Substituiu a sidebar fixa de 288px em todas as larguras. Os cinco grupos ficam
- * na horizontal a partir de 1280px; abaixo disso um painel full-screen desce com
- * as seções em acordeão.
+ * A partir de 1024px, as telas de uso diário (`PRINCIPAIS`) são links diretos — três
+ * até 1280px, cinco acima — e o resto mora no painel "Mais", agrupado por tarefa. A
+ * busca (⌘K) leva a qualquer tela pelo nome. Abaixo de 1024px um painel full-screen
+ * desce com os grupos em acordeão. Desenho escolhido entre três protótipos (branch
+ * `prototype/navbar-redesign`).
  *
- * A barra só tem gatilhos de grupo: os links diretos que havia antes (Dashboard,
- * Transações, Contas a Pagar) repetiam entradas já presentes nos painéis, e a
- * duplicata deixava a mesma rota ativa em dois lugares da mesma linha.
+ * O "Mais" exclui as telas que já aparecem como link direto. Uma versão antiga
+ * repetia links da barra dentro dos painéis, e a duplicata deixava a mesma rota
+ * ativa em dois lugares da mesma linha.
  *
  * PADRÃO: navegação por DISCLOSURE, não `menubar` — ver NavMenuTrigger.jsx.
  *
@@ -21,7 +23,7 @@
 import { useMemo, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, Wallet, X } from 'lucide-react';
-import { filtrarGruposVisiveis, navIndex } from '../../config/navigation';
+import { filtrarGruposVisiveis, navIndex, PRINCIPAIS } from '../../config/navigation';
 import { useAuth } from '../../context/AuthProvider';
 import { findActiveNav } from '../../lib/navigation';
 import {
@@ -37,6 +39,10 @@ import { UserMenu } from './UserMenu';
 import { HelpButton } from './HelpButton';
 import { PrivacidadeToggle } from './PrivacidadeToggle';
 import { NotificacoesSino } from './NotificacoesSino';
+import BuscaRapida from './BuscaRapida';
+
+// Gatilho único do painel com as telas que não estão nos links diretos
+const GRUPO_MAIS = { id: 'mais', label: 'Mais', items: [] };
 
 /**
  * @param {Object} props
@@ -47,6 +53,9 @@ export default function TopNav({ mainRef }) {
   const { pathname } = useLocation();
   const isDesktop = useMediaQuery(DESKTOP_NAV_QUERY);
   const canHover = useMediaQuery(FINE_HOVER_QUERY);
+  // Abaixo de 1280px só três links diretos cabem; abaixo de 1536px, sem ícones
+  const telaXl = useMediaQuery('(min-width: 1280px)');
+  const telaLarga = useMediaQuery('(min-width: 1536px)');
   const { perfil } = useAuth();
 
   // O grupo Administração só existe na navegação de quem tem papel administrativo.
@@ -61,6 +70,16 @@ export default function TopNav({ mainRef }) {
   const active = useMemo(() => findActiveNav(pathname, navIndex), [pathname]);
   const activePath = active?.item.path ?? null;
   const activeGroupId = active?.groupId ?? null;
+
+  const itensVisiveis = gruposVisiveis.flatMap((g) => g.items);
+  const principais = PRINCIPAIS.slice(0, telaXl ? 5 : 3)
+    .map((path) => itensVisiveis.find((item) => item.path === path))
+    .filter(Boolean);
+  const caminhosPrincipais = new Set(principais.map((item) => item.path));
+  const secoesMais = gruposVisiveis
+    .map((g) => ({ ...g, items: g.items.filter((item) => !caminhosPrincipais.has(item.path)) }))
+    .filter((g) => g.items.length > 0);
+  const ativoNoMais = Boolean(activePath) && !caminhosPrincipais.has(activePath);
 
   // Os refs vivem aqui, e nao dentro do useNavMenu: o React Compiler nao consegue
   // provar que `menu.containerRef` e um objeto de ref, e acusa acesso a ref
@@ -77,7 +96,7 @@ export default function TopNav({ mainRef }) {
     canHover,
     pathname,
     mainRef,
-    initialSectionId: activeGroupId ?? 'financeiro',
+    initialSectionId: activeGroupId ?? 'acompanhar',
     refs: { containerRef, triggerRefs, panelRefs, mobileTriggerRef, accountTriggerRef },
   });
 
@@ -105,7 +124,7 @@ export default function TopNav({ mainRef }) {
    * Sem wrapping nas pontas — wrapping é afordância de menu, não de disclosure.
    */
   const onTriggerKeyDown = (groupId, index) => (event) => {
-    const ids = gruposVisiveis.map((g) => g.id);
+    const ids = [GRUPO_MAIS.id];
 
     const focusTrigger = (i) => {
       const target = triggerRefs.current[ids[i]];
@@ -219,50 +238,57 @@ export default function TopNav({ mainRef }) {
                   segundo saía como "Navegação principal, navegação". */}
               <nav aria-label="Principal" className="hidden h-full lg:block">
                 <ul className="flex h-full items-stretch gap-1">
-                  {/* Menus suspensos de navegação */}
-                  {gruposVisiveis.map((group, index) => {
-                    const triggerId = `navtrig-${group.id}`;
-                    const panelId = `navpanel-${group.id}`;
-                    const isOpen = menu.openId === group.id;
-                    const isGroupActive = activeGroupId === group.id;
-
+                  {/* Telas de uso diário: links diretos, sem abrir menu */}
+                  {principais.map((item) => {
+                    const atual = activePath === item.path;
+                    const Icone = item.icon;
                     return (
-                      // O painel é irmão de DOM do gatilho, dentro do mesmo <li>.
-                      // É isso que faz Tab/Shift+Tab fluírem do gatilho para os
-                      // links e de volta, sem uma linha de JS — e é por isso que
-                      // ele NÃO pode ser portalado para document.body.
-                      <li
-                        key={group.id}
-                        className="flex items-center"
-                        onBlur={onSectionBlur(group.id)}
-                      >
-                        <NavMenuTrigger
-                          group={group}
-                          isOpen={isOpen}
-                          isActive={isGroupActive}
-                          triggerId={triggerId}
-                          panelId={panelId}
-                          onToggle={() => menu.togglePanel(group.id)}
-                          onPointerEnter={menu.onTriggerPointerEnter(group.id)}
-                          onPointerLeave={menu.scheduleClose}
-                          onFocus={menu.onTriggerFocus(group.id)}
-                          onKeyDown={onTriggerKeyDown(group.id, index)}
-                          triggerRef={(el) => (triggerRefs.current[group.id] = el)}
-                        />
-                        <MegaPanel
-                          group={group}
-                          isOpen={isOpen}
-                          panelId={panelId}
-                          triggerId={triggerId}
-                          activePath={activePath}
-                          onNavigate={onNavigate}
-                          onPointerEnter={menu.cancelClose}
-                          onPointerLeave={menu.scheduleClose}
-                          panelRef={(el) => (panelRefs.current[group.id] = el)}
-                        />
+                      <li key={item.path} className="flex items-center">
+                        <Link
+                          to={item.path}
+                          onClick={() => onNavigate(item.path)}
+                          aria-current={atual ? 'page' : undefined}
+                          className={`relative inline-flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                            atual ? 'text-foreground' : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                          }`}
+                        >
+                          {telaLarga && <Icone className={`h-4 w-4 ${atual ? 'text-primary' : ''}`} aria-hidden="true" />}
+                          {item.name}
+                          {atual && <span className="absolute inset-x-3 -bottom-[13px] h-0.5 rounded-full bg-primary" aria-hidden="true" />}
+                        </Link>
                       </li>
                     );
                   })}
+
+                  {/* O painel é irmão de DOM do gatilho, dentro do mesmo <li>: é isso
+                      que faz Tab fluir do gatilho para os links e de volta. */}
+                  <li className="flex items-center" onBlur={onSectionBlur(GRUPO_MAIS.id)}>
+                    <NavMenuTrigger
+                      group={GRUPO_MAIS}
+                      isOpen={menu.openId === GRUPO_MAIS.id}
+                      isActive={ativoNoMais}
+                      triggerId="navtrig-mais"
+                      panelId="navpanel-mais"
+                      onToggle={() => menu.togglePanel(GRUPO_MAIS.id)}
+                      onPointerEnter={menu.onTriggerPointerEnter(GRUPO_MAIS.id)}
+                      onPointerLeave={menu.scheduleClose}
+                      onFocus={menu.onTriggerFocus(GRUPO_MAIS.id)}
+                      onKeyDown={(event) => onTriggerKeyDown(GRUPO_MAIS.id, 0)(event)}
+                      triggerRef={(el) => (triggerRefs.current[GRUPO_MAIS.id] = el)}
+                    />
+                    <MegaPanel
+                      group={GRUPO_MAIS}
+                      secoes={secoesMais}
+                      isOpen={menu.openId === GRUPO_MAIS.id}
+                      panelId="navpanel-mais"
+                      triggerId="navtrig-mais"
+                      activePath={activePath}
+                      onNavigate={onNavigate}
+                      onPointerEnter={menu.cancelClose}
+                      onPointerLeave={menu.scheduleClose}
+                      panelRef={(el) => (panelRefs.current[GRUPO_MAIS.id] = el)}
+                    />
+                  </li>
                 </ul>
               </nav>
             </div>
@@ -288,6 +314,7 @@ export default function TopNav({ mainRef }) {
                 grupo antes do divisor da conta. Os sinais de rebalanceamento entram nele
                 em vez de ter ícone próprio (ver NotificacoesSino). */}
             <div className="flex shrink-0 items-center gap-2">
+              <BuscaRapida isAdmin={Boolean(perfil?.is_staff)} compacto={!telaLarga} />
               <HelpButton />
               <PrivacidadeToggle />
               <NotificacoesSino />

@@ -6,9 +6,7 @@
  * aba precisa é o mesmo que o estado ativo precisa. Só 6 itens divergiam do
  * rótulo do menu, e esses carregam `docTitle`.
  *
- * O campo `icon` é mantido mesmo o mega-menu desktop sendo puramente
- * tipográfico: o acordeão mobile pode usá-lo, e removê-lo obrigaria a
- * re-derivar o mapa ícone↔rota depois.
+ * O campo `icon` aparece nos links diretos da barra, no painel "Mais" e na busca.
  */
 import {
   LayoutDashboard,
@@ -41,10 +39,14 @@ import {
 import { buildNavIndex } from '../lib/navigation';
 
 /**
- * Grupos de navegação com menus colapsáveis (disclosure).
- * Cada grupo é um item de topo da navbar (ou acordeão no mobile), e seus `items`
- * são os links do painel que ele abre.
+ * Grupos de navegação, por tarefa: acompanhar, lançar, planejar, investir e ferramentas.
  *
+ * No desktop, as telas de `PRINCIPAIS` viram links diretos na barra e o resto fica no
+ * painel "Mais", agrupado por estes grupos; no celular, os grupos viram o acordeão.
+ * O agrupamento por tarefa (e não por área) saiu do protótipo da navbar — ver branch
+ * `prototype/navbar-redesign`.
+ *
+ * - `descricao`: linha curta exibida no painel "Mais" e na busca rápida.
  * - `docTitle`: sobrescreve `name` no `document.title` (WCAG 2.4.2).
  * - `aliases`: caminhos extras que ativam o item.
  * - `exact`: escape hatch; por padrão é derivado em `buildNavIndex`.
@@ -56,48 +58,60 @@ import { buildNavIndex } from '../lib/navigation';
  */
 export const navGroups = [
   {
-    id: 'financeiro',
-    label: 'Financeiro',
+    id: 'acompanhar',
+    label: 'Acompanhar',
     items: [
-      { name: 'Calendário', path: '/calendario', icon: CalendarClock, docTitle: 'Calendário de Pagamentos' },
-      // `exact: false` explícito: com a rota de lote no índice, a derivação
-      // automática marcaria este item como exato e os formulários filhos
-      // (`/novo`, `/editar/:id`) ficariam sem título e sem estado ativo.
-      { name: 'Contas a Pagar', path: '/contas-pagar', icon: FileSpreadsheet, exact: false },
-      { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, aliases: ['/'] },
-      { name: 'Eventos', path: '/eventos', icon: Sparkles, exact: false },
-      { name: 'Horizonte de Saldos', path: '/horizonte-saldos', icon: TrendingUp },
-      { name: 'Kanban', path: '/contas-kanban', icon: KanbanSquare, docTitle: 'Kanban de Contas' },
-      { name: 'Lançamento em Lote', path: '/contas-pagar/lote', icon: Rows3 },
-      { name: 'Metas', path: '/metas', icon: Target },
-      { name: 'Meus Cartões', path: '/cartoes', icon: CreditCard },
-      { name: 'Pagamentos', path: '/pagamentos', icon: Settings, docTitle: 'Formas de Pagamento' },
-      { name: 'Receitas', path: '/receitas', icon: Coins },
-      { name: 'Simulador de Gastos', path: '/simulador', icon: ClockIcon },
-      { name: 'Transações', path: '/transacoes', icon: List },
+      { name: 'Calendário', path: '/calendario', icon: CalendarClock, docTitle: 'Calendário de Pagamentos', descricao: 'Vencimentos dia a dia' },
+      { name: 'Horizonte de Saldos', path: '/horizonte-saldos', icon: TrendingUp, descricao: 'Como o saldo evolui nos próximos meses' },
+      { name: 'Painel', path: '/dashboard', icon: LayoutDashboard, aliases: ['/'], descricao: 'O mês em uma frase' },
+      { name: 'Relatórios', path: '/relatorios', icon: FileText, descricao: 'DRE, fluxo de caixa e sazonalidade' },
     ],
   },
   {
-    id: 'investimentos',
-    label: 'Investimentos',
+    id: 'lancar',
+    label: 'Lançar',
     items: [
-      { name: 'Balanceamento', path: '/investimentos/balanceamento', icon: Scale },
-      { name: 'Carteiras', path: '/investimentos/carteiras', icon: Wallet },
-      { name: 'Classes', path: '/investimentos/classes', icon: Layers, docTitle: 'Classes de Ativos' },
-      { name: 'Dashboard', path: '/investimentos', icon: Activity, docTitle: 'Investimentos' },
-      { name: 'Histórico', path: '/investimentos/historico', icon: History, docTitle: 'Histórico de Ordens' },
-      { name: 'Meus Ativos', path: '/investimentos/ativos', icon: Gem },
+      { name: 'Compras no Cartão', path: '/compras-cartao', icon: CheckSquare, descricao: 'Compras que compõem a fatura' },
+      // `exact: false` explícito: com a rota de lote no índice, a derivação
+      // automática marcaria este item como exato e os formulários filhos
+      // (`/novo`, `/editar/:id`) ficariam sem título e sem estado ativo.
+      { name: 'Contas a Pagar', path: '/contas-pagar', icon: FileSpreadsheet, exact: false, descricao: 'O que vence e o que já foi pago' },
+      { name: 'Formas de Pagamento', path: '/pagamentos', icon: Settings, descricao: 'Ajustes de pagamento' },
+      { name: 'Lançamento em Lote', path: '/contas-pagar/lote', icon: Rows3, descricao: 'Várias contas de uma vez' },
+      { name: 'Meus Cartões', path: '/cartoes', icon: CreditCard, descricao: 'Limites e faturas' },
+      { name: 'Receitas', path: '/receitas', icon: Coins, descricao: 'Salário, freelas e recorrências' },
+      { name: 'Transações', path: '/transacoes', icon: List, descricao: 'Extrato de entradas e saídas' },
+    ],
+  },
+  {
+    id: 'planejar',
+    label: 'Planejar',
+    items: [
+      { name: 'Eventos', path: '/eventos', icon: Sparkles, exact: false, descricao: 'Viagens e gastos fora do orçamento' },
+      { name: 'Kanban de Contas', path: '/contas-kanban', icon: KanbanSquare, descricao: 'Contas como quadro de tarefas' },
+      { name: 'Metas', path: '/metas', icon: Target, descricao: 'Reserva, aposentadoria e objetivos' },
+      { name: 'Simulador de Gastos', path: '/simulador', icon: ClockIcon, descricao: 'E se eu gastar isso?' },
+    ],
+  },
+  {
+    id: 'investir',
+    label: 'Investir',
+    items: [
+      { name: 'Balanceamento', path: '/investimentos/balanceamento', icon: Scale, descricao: 'Onde aportar agora' },
+      { name: 'Carteiras', path: '/investimentos/carteiras', icon: Wallet, descricao: 'Corretoras e custódias' },
+      { name: 'Classes de Ativos', path: '/investimentos/classes', icon: Layers, descricao: 'Como os ativos se classificam' },
+      { name: 'Histórico de Ordens', path: '/investimentos/historico', icon: History, descricao: 'Compras, vendas e proventos' },
+      { name: 'Investimentos', path: '/investimentos', icon: Activity, descricao: 'Patrimônio e rentabilidade' },
+      { name: 'Meus Ativos', path: '/investimentos/ativos', icon: Gem, descricao: 'Posição por papel' },
     ],
   },
   {
     id: 'ferramentas',
     label: 'Ferramentas',
     items: [
-      { name: 'Backup', path: '/backup', icon: DownloadCloud },
-      { name: 'Compras Cartão', path: '/compras-cartao', icon: CheckSquare, docTitle: 'Compras no Cartão' },
-      { name: 'Conciliação', path: '/conciliacao', icon: Inbox, docTitle: 'Conciliação de Extratos' },
-      { name: 'Importar', path: '/importar', icon: UploadCloud },
-      { name: 'Relatórios', path: '/relatorios', icon: FileText },
+      { name: 'Backup', path: '/backup', icon: DownloadCloud, descricao: 'Exportar e restaurar dados' },
+      { name: 'Conciliação', path: '/conciliacao', icon: Inbox, docTitle: 'Conciliação de Extratos', descricao: 'Bater extrato com lançamentos' },
+      { name: 'Importar', path: '/importar', icon: UploadCloud, descricao: 'Extratos e faturas em PDF' },
     ],
   },
   {
@@ -105,11 +119,14 @@ export const navGroups = [
     label: 'Administração',
     adminOnly: true,
     items: [
-      { name: 'Contas de Usuário', path: '/admin/usuarios', icon: Users },
-      { name: 'Métricas', path: '/admin/metricas', icon: BarChart3, docTitle: 'Métricas da Plataforma' },
+      { name: 'Contas de Usuário', path: '/admin/usuarios', icon: Users, descricao: 'Gestão de usuários' },
+      { name: 'Métricas', path: '/admin/metricas', icon: BarChart3, docTitle: 'Métricas da Plataforma', descricao: 'Uso da plataforma' },
     ],
   },
 ];
+
+/** Telas de uso diário: links diretos na barra do desktop, nesta ordem. */
+export const PRINCIPAIS = ['/dashboard', '/transacoes', '/contas-pagar', '/investimentos', '/relatorios'];
 
 /** Índice pré-computado (singleton de módulo) consumido por `findActiveNav`. */
 export const navIndex = buildNavIndex(navGroups);
