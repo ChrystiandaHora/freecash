@@ -8,50 +8,50 @@
  */
 import { describe, expect, it } from 'vitest';
 import { filtrarGruposVisiveis, navGroups, navIndex } from '../config/navigation';
-import { findActiveNav, getRouteTitle } from './navigation';
+import { buscarItens, findActiveNav, getRouteTitle } from './navigation';
 import { helpContent } from '../config/helpContent';
 
 /** [rota, grupo esperado, caminho de menu esperado, título esperado] */
 const ROUTES = [
   // Itens que existem no menu ou como link direto.
-  ['/', 'financeiro', '/dashboard', 'Dashboard'],
-  ['/dashboard', 'financeiro', '/dashboard', 'Dashboard'],
-  ['/eventos', 'financeiro', '/eventos', 'Eventos'],
-  ['/relatorios', 'ferramentas', '/relatorios', 'Relatórios'],
-  ['/contas-pagar', 'financeiro', '/contas-pagar', 'Contas a Pagar'],
-  ['/contas-kanban', 'financeiro', '/contas-kanban', 'Kanban de Contas'],
-  ['/cartoes', 'financeiro', '/cartoes', 'Meus Cartões'],
-  ['/receitas', 'financeiro', '/receitas', 'Receitas'],
-  ['/transacoes', 'financeiro', '/transacoes', 'Transações'],
-  ['/simulador', 'financeiro', '/simulador', 'Simulador de Gastos'],
-  ['/metas', 'financeiro', '/metas', 'Metas'],
-  ['/investimentos', 'investimentos', '/investimentos', 'Investimentos'],
-  ['/investimentos/ativos', 'investimentos', '/investimentos/ativos', 'Meus Ativos'],
-  ['/investimentos/balanceamento', 'investimentos', '/investimentos/balanceamento', 'Balanceamento'],
-  ['/investimentos/historico', 'investimentos', '/investimentos/historico', 'Histórico de Ordens'],
-  ['/investimentos/classes', 'investimentos', '/investimentos/classes', 'Classes de Ativos'],
+  ['/', 'acompanhar', '/dashboard', 'Painel'],
+  ['/dashboard', 'acompanhar', '/dashboard', 'Painel'],
+  ['/eventos', 'planejar', '/eventos', 'Eventos'],
+  ['/relatorios', 'acompanhar', '/relatorios', 'Relatórios'],
+  ['/contas-pagar', 'lancar', '/contas-pagar', 'Contas a Pagar'],
+  ['/contas-kanban', 'planejar', '/contas-kanban', 'Kanban de Contas'],
+  ['/cartoes', 'lancar', '/cartoes', 'Meus Cartões'],
+  ['/receitas', 'lancar', '/receitas', 'Receitas'],
+  ['/transacoes', 'lancar', '/transacoes', 'Transações'],
+  ['/simulador', 'planejar', '/simulador', 'Simulador de Gastos'],
+  ['/metas', 'planejar', '/metas', 'Metas'],
+  ['/investimentos', 'investir', '/investimentos', 'Investimentos'],
+  ['/investimentos/ativos', 'investir', '/investimentos/ativos', 'Meus Ativos'],
+  ['/investimentos/balanceamento', 'investir', '/investimentos/balanceamento', 'Balanceamento'],
+  ['/investimentos/historico', 'investir', '/investimentos/historico', 'Histórico de Ordens'],
+  ['/investimentos/classes', 'investir', '/investimentos/classes', 'Classes de Ativos'],
   ['/importar', 'ferramentas', '/importar', 'Importar'],
-  ['/compras-cartao', 'ferramentas', '/compras-cartao', 'Compras no Cartão'],
+  ['/compras-cartao', 'lancar', '/compras-cartao', 'Compras no Cartão'],
   ['/backup', 'ferramentas', '/backup', 'Backup'],
-  ['/pagamentos', 'financeiro', '/pagamentos', 'Formas de Pagamento'],
+  ['/pagamentos', 'lancar', '/pagamentos', 'Formas de Pagamento'],
 
   // Sub-rotas de formulário que NÃO estão no menu: devem acender o item pai.
-  ['/contas-pagar/lote', 'financeiro', '/contas-pagar/lote', 'Lançamento em Lote'],
-  ['/contas-pagar/novo', 'financeiro', '/contas-pagar', 'Contas a Pagar'],
-  ['/contas-pagar/editar/42', 'financeiro', '/contas-pagar', 'Contas a Pagar'],
-  ['/receitas/novo', 'financeiro', '/receitas', 'Receitas'],
-  ['/receitas/editar/42', 'financeiro', '/receitas', 'Receitas'],
-  ['/compras-cartao/novo', 'ferramentas', '/compras-cartao', 'Compras no Cartão'],
-  ['/compras-cartao/editar/42', 'ferramentas', '/compras-cartao', 'Compras no Cartão'],
-  ['/eventos/42', 'financeiro', '/eventos', 'Eventos'],
-  ['/pagamentos/novo', 'financeiro', '/pagamentos', 'Formas de Pagamento'],
-  ['/pagamentos/editar/42', 'financeiro', '/pagamentos', 'Formas de Pagamento'],
-  ['/investimentos/ativos/42', 'investimentos', '/investimentos/ativos', 'Meus Ativos'],
-  ['/investimentos/ativos/novo', 'investimentos', '/investimentos/ativos', 'Meus Ativos'],
-  ['/investimentos/ativos/editar/42', 'investimentos', '/investimentos/ativos', 'Meus Ativos'],
-  ['/investimentos/classes/formulario', 'investimentos', '/investimentos/classes', 'Classes de Ativos'],
-  ['/investimentos/historico/novo', 'investimentos', '/investimentos/historico', 'Histórico de Ordens'],
-  ['/investimentos/historico/editar/42', 'investimentos', '/investimentos/historico', 'Histórico de Ordens'],
+  ['/contas-pagar/lote', 'lancar', '/contas-pagar/lote', 'Lançamento em Lote'],
+  ['/contas-pagar/novo', 'lancar', '/contas-pagar', 'Contas a Pagar'],
+  ['/contas-pagar/editar/42', 'lancar', '/contas-pagar', 'Contas a Pagar'],
+  ['/receitas/novo', 'lancar', '/receitas', 'Receitas'],
+  ['/receitas/editar/42', 'lancar', '/receitas', 'Receitas'],
+  ['/compras-cartao/novo', 'lancar', '/compras-cartao', 'Compras no Cartão'],
+  ['/compras-cartao/editar/42', 'lancar', '/compras-cartao', 'Compras no Cartão'],
+  ['/eventos/42', 'planejar', '/eventos', 'Eventos'],
+  ['/pagamentos/novo', 'lancar', '/pagamentos', 'Formas de Pagamento'],
+  ['/pagamentos/editar/42', 'lancar', '/pagamentos', 'Formas de Pagamento'],
+  ['/investimentos/ativos/42', 'investir', '/investimentos/ativos', 'Meus Ativos'],
+  ['/investimentos/ativos/novo', 'investir', '/investimentos/ativos', 'Meus Ativos'],
+  ['/investimentos/ativos/editar/42', 'investir', '/investimentos/ativos', 'Meus Ativos'],
+  ['/investimentos/classes/formulario', 'investir', '/investimentos/classes', 'Classes de Ativos'],
+  ['/investimentos/historico/novo', 'investir', '/investimentos/historico', 'Histórico de Ordens'],
+  ['/investimentos/historico/editar/42', 'investir', '/investimentos/historico', 'Histórico de Ordens'],
 ];
 
 describe('findActiveNav', () => {
@@ -95,18 +95,17 @@ describe('getRouteTitle', () => {
 describe('integridade da config', () => {
   const items = navGroups.flatMap((g) => g.items);
 
-  it('tem os 4 grupos e os 26 itens esperados em navGroups', () => {
-    // O quarto grupo é Administração, marcado com `adminOnly`.
-    // 26 itens após adição de Eventos em Financeiro.
-    expect(navGroups).toHaveLength(4);
+  it('tem os 6 grupos e os 26 itens esperados em navGroups', () => {
+    // Cinco grupos por tarefa e Administração, marcado com `adminOnly`.
+    expect(navGroups).toHaveLength(6);
     expect(items).toHaveLength(26);
   });
 
   it('esconde o grupo administrativo de quem não é administrador', () => {
-    expect(filtrarGruposVisiveis(true)).toHaveLength(4);
+    expect(filtrarGruposVisiveis(true)).toHaveLength(6);
 
     const semAdmin = filtrarGruposVisiveis(false);
-    expect(semAdmin).toHaveLength(3);
+    expect(semAdmin).toHaveLength(5);
     expect(semAdmin.some((g) => g.adminOnly)).toBe(false);
   });
 
@@ -127,5 +126,25 @@ describe('integridade da config', () => {
     const allItems = items;
     const missing = allItems.filter((i) => !(i.path in helpContent)).map((i) => i.path);
     expect(missing).toEqual([]);
+  });
+});
+
+describe('buscarItens', () => {
+  const itens = [
+    { name: 'Meus Cartões', descricao: 'Limites e faturas', grupo: 'Lançar' },
+    { name: 'Metas', descricao: 'Reserva e objetivos', grupo: 'Planejar' },
+  ];
+
+  it('acha pelo nome sem acento nem caixa', () => {
+    expect(buscarItens('CARTOES', itens).map((i) => i.name)).toEqual(['Meus Cartões']);
+  });
+
+  it('acha pela descrição e pelo grupo', () => {
+    expect(buscarItens('faturas', itens)).toHaveLength(1);
+    expect(buscarItens('planejar', itens).map((i) => i.name)).toEqual(['Metas']);
+  });
+
+  it('devolve tudo com termo vazio', () => {
+    expect(buscarItens('   ', itens)).toHaveLength(2);
   });
 });
