@@ -12,6 +12,7 @@ import logging
 
 from django.db import transaction
 from django.db.models import Sum
+from django.utils import timezone
 
 from core.models import Categoria, Conta
 
@@ -131,16 +132,18 @@ def atualizar_valor_fatura(fatura: Conta) -> None:
     if fatura.transacao_realizada:
         return
 
-    # Somar todas as despesas vinculadas a esta fatura
+    # Pelos ids: a fatura costuma chegar sem usuário e cartão carregados
     total = Conta.objects.filter(
-        usuario=fatura.usuario,
-        cartao=fatura.cartao,
+        usuario_id=fatura.usuario_id,
+        cartao_id=fatura.cartao_id,
         eh_fatura_cartao=False,
         data_prevista=fatura.data_prevista
     ).aggregate(total=Sum("valor"))["total"] or Decimal("0.00")
 
+    # UPDATE direto: um save() dispararia outro post_save só para repetir o carimbo da config
     fatura.valor = total
-    fatura.save(update_fields=["valor", "atualizada_em"])
+    fatura.atualizada_em = timezone.now()
+    Conta.objects.filter(pk=fatura.pk).update(valor=total, atualizada_em=fatura.atualizada_em)
 
 
 @transaction.atomic

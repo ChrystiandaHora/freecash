@@ -10,9 +10,13 @@ from core.models import Categoria, ConfigUsuario, Conta
 
 
 def atualizar_config(usuario):
-    """Atualiza o timestamp da última modificação nas configurações do usuário."""
-    config, _ = ConfigUsuario.objects.get_or_create(usuario=usuario)
-    config.save(update_fields=["atualizada_em"])
+    """Atualiza o timestamp da última modificação nas configurações do usuário.
+
+    Roda em todo save de `Conta` e `Categoria`: um UPDATE direto, e só cria a
+    configuração no caso raro de ela não existir.
+    """
+    if not ConfigUsuario.objects.filter(usuario=usuario).update(atualizada_em=timezone.now()):
+        ConfigUsuario.objects.get_or_create(usuario=usuario)
 
 
 def atualizar_config_existente(usuario):
