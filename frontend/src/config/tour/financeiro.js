@@ -14,7 +14,7 @@ export const toursDeFinanceiro = {
     {
       alvo: 'dashboard-resumo',
       titulo: 'Receitas, despesas e saldo',
-      texto: 'O percentual compara com o mês anterior. No cartão de saldo aparece também a taxa de poupança: quanto da receita sobrou.',
+      texto: 'A frase resume o mês: quanto entrou, quanto saiu e quanto sobrou. Logo abaixo, a variação em relação ao mês anterior e a taxa de poupança.',
     },
     {
       alvo: 'dashboard-fora-orcamento',
@@ -23,18 +23,18 @@ export const toursDeFinanceiro = {
     },
     {
       alvo: 'dashboard-fluxo-diario',
-      titulo: 'Fluxo de caixa do mês',
+      titulo: 'O ritmo do mês',
       texto: 'Mostra dia a dia o que entrou e o que saiu, para você ver em que parte do mês o dinheiro aperta.',
     },
     {
       alvo: 'dashboard-maiores-gastos',
       titulo: 'Onde o dinheiro foi',
-      texto: 'As categorias que mais pesaram no mês, com o gasto médio por dia logo abaixo. É o primeiro lugar para procurar cortes.',
+      texto: 'As categorias que mais pesaram no mês, em proporção e em reais. É o primeiro lugar para procurar cortes.',
     },
     {
       alvo: 'dashboard-projecao',
       titulo: 'Projeção de seis meses',
-      texto: 'Dois meses antes e três depois do escolhido, com receitas, despesas e o saldo de cada mês. Mostra cedo um mês que vai fechar no vermelho.',
+      texto: 'Dois meses antes e três depois do escolhido, com o saldo de cada mês. A barra cresce para a esquerda no mês que fecha no vermelho.',
     },
   ],
 
