@@ -390,3 +390,47 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * Tabelas de dados: um padrão só para o app inteiro.
+ * `.tabela-moldura` no contêiner (fundo de card, borda, canto e sombra) e `.tabela`
+ * no <table> (cabeçalho cinza, filete entre linhas, destaque no hover). Ficam na
+ * camada `components`: utilitários aplicados na própria célula continuam valendo.
+ * Grades de calendário e o telão ficam de fora — têm desenho próprio.
+ * ────────────────────────────────────────────────────────────────────────── */
+@layer components {
+  .tabela-moldura {
+    @apply w-full overflow-x-auto rounded-2xl border border-border bg-card shadow-card;
+  }
+  .tabela {
+    @apply w-full border-collapse text-sm;
+  }
+  .tabela > thead > tr {
+    @apply bg-muted/60;
+  }
+  .tabela th {
+    @apply px-4 py-3;
+    /* O padrão do navegador centraliza <th>; aqui ele segue o alinhamento da tabela */
+    text-align: inherit;
+  }
+  .tabela > thead th {
+    @apply text-xs font-semibold text-muted-foreground;
+  }
+  .tabela > tbody > tr {
+    @apply border-t border-border;
+  }
+  .tabela > tbody > tr:hover {
+    @apply bg-muted/40;
+  }
+  .tabela td {
+    @apply px-4 py-3;
+  }
+
+}
+
+/* Dentro de uma seção (já um cartão), cartões aninhados ficam sem sombra. Fora de
+   camada de propósito: dentro de `components` perderia para o utilitário `shadow-card`. */
+.secao-cartao .shadow-card,
+.secao-cartao .tabela-moldura {
+  box-shadow: none;
+}

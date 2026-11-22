@@ -470,8 +470,8 @@ export default function FerramentasConciliacao() {
                         </Alert>
                       )}
 
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
+                      <div className="tabela-moldura">
+                        <table className="tabela">
                           <caption className="sr-only">
                             Linhas pendentes de {extrato.arquivo_nome}
                           </caption>

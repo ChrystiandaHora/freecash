@@ -187,7 +187,7 @@ export default function AdminUsuarios() {
         <Card data-tour="admin-usuarios-tabela" className="overflow-hidden rounded-2xl border-border/40">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[52rem] text-left text-sm">
+              <table className="tabela min-w-[52rem] text-left">
                 <caption className="sr-only">
                   Contas de usuário da plataforma, {total} no total
                 </caption>

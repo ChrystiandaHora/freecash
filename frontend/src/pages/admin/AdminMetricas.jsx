@@ -251,7 +251,7 @@ export default function AdminMetricas() {
               Ver os dados em tabela
             </summary>
             <div className="mt-3 max-h-64 overflow-auto">
-              <table className="w-full text-left text-xs">
+              <table className="tabela text-left text-xs">
                 <caption className="sr-only">
                   Cadastros por dia nos últimos {dias} dias
                 </caption>

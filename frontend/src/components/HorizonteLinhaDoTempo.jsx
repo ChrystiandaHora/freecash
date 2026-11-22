@@ -163,9 +163,9 @@ export default function HorizonteLinhaDoTempo({
         // Quadro com rolagem própria precisa de foco para rolar pelo teclado (SC 2.1.1)
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
-        className="relative max-h-[26rem] overflow-auto rounded-xl border border-border/40"
+        className="tabela-moldura relative max-h-[26rem] overflow-auto"
       >
-        <table className="w-full min-w-[42rem] text-sm">
+        <table className="tabela min-w-[42rem]">
           <caption className="sr-only">
             Saldo no fim de cada mês, do primeiro lançamento até 12 meses à frente
             {considerarMetas ? ', descontando os aportes das metas nos meses projetados' : ''}

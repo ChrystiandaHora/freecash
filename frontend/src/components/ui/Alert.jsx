@@ -9,9 +9,9 @@
  * @param {string} [props.title] - Título curto em destaque.
  * @param {React.ReactNode} props.children - Conteúdo da mensagem.
  *
- * Acessibilidade: os tons de texto mantêm contraste >= 4.5:1 mesmo contra o fundo mais
- * claro do tema, por isso `success`/`warning` usam -800 em vez de -600 (que fica em
- * ~3.2:1). O `role` deriva da variante (WCAG 4.1.3): `alert` para erro e aviso,
+ * Acessibilidade: erro, sucesso e aviso usam os tokens `negative`, `positive` e
+ * `warning`, validados em >= 4.5:1 sobre o card nos dois temas (ver index.css), com o
+ * fundo tingido a 5% para não derrubar o contraste. O `role` deriva da variante (WCAG 4.1.3): `alert` para erro e aviso,
  * `status` para sucesso e informação — sem `aria-live` explícito, já implícito no role.
  */
 import { cn } from "../../lib/utils"
@@ -23,17 +23,18 @@ const roleByVariant = {
   info: "status",
 }
 
+// Erro, sucesso e aviso seguem os tokens semânticos de index.css (contraste AA nos dois temas)
 const variantStyles = {
-  error: "border-red-500/20 bg-red-500/5 text-red-700 dark:text-red-400",
-  success: "border-emerald-500/20 bg-emerald-500/5 text-emerald-800 dark:text-emerald-400",
-  warning: "border-amber-500/20 bg-amber-500/5 text-amber-800 dark:text-amber-400",
+  error: "border-negative/25 bg-negative/5 text-negative",
+  success: "border-positive/25 bg-positive/5 text-positive",
+  warning: "border-warning/25 bg-warning/5 text-warning",
   info: "border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400",
 }
 
 const titleStyles = {
-  error: "text-red-700 dark:text-red-300",
-  success: "text-emerald-800 dark:text-emerald-300",
-  warning: "text-amber-800 dark:text-amber-300",
+  error: "text-negative",
+  success: "text-positive",
+  warning: "text-warning",
   info: "text-blue-800 dark:text-blue-300",
 }
 

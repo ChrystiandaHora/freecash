@@ -144,7 +144,7 @@ export default function HorizonteComposicao({ data, considerarMetas }) {
       <Card className="rounded-2xl border-border/40">
         <CardContent className="space-y-3 p-4">
           <h3 className="text-base font-semibold text-foreground">De onde vem o caixa de hoje</h3>
-          <table className="w-full text-sm">
+          <table className="tabela">
             <caption className="sr-only">Composição do caixa de abertura da projeção</caption>
             <tbody className="divide-y divide-border/40">
               <tr>

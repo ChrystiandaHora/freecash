@@ -599,7 +599,7 @@ const DataTable = ({
   if (isLoading) {
     return (
       <div
-        className="w-full rounded-xl border border-border/60 overflow-hidden bg-card shadow-sm"
+        className="w-full overflow-hidden rounded-2xl border border-border bg-card shadow-card"
         role="status"
         aria-busy="true"
       >
@@ -607,7 +607,7 @@ const DataTable = ({
         <table className="w-full text-sm">
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead>
-            <tr className="border-b border-border/60 bg-muted/40">
+            <tr className="border-b border-border bg-muted/60">
               {columns.map((col) => (
                 <th key={col.key} className={cn("px-4 py-3 text-left font-semibold text-muted-foreground whitespace-nowrap", col.className)}>
                   {col.header}
@@ -639,7 +639,7 @@ const DataTable = ({
 
   return (
     <div 
-      className={cn("w-full bg-card rounded-xl border border-border/60 shadow-sm relative overflow-hidden", className)}
+      className={cn("relative w-full overflow-hidden rounded-2xl border border-border bg-card shadow-card", className)}
       style={datatableStyle}
     >
       {/* Estilos adicionais injetados para degradação graciosa do content-visibility */}
@@ -673,7 +673,7 @@ const DataTable = ({
         <table className="w-full text-sm">
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead>
-            <tr className="border-b border-border/60 bg-muted/40">
+            <tr className="border-b border-border bg-muted/60">
               {columns.map((col) => {
                 const isSortable = col.sortable !== false && !!col.key
                 const isCurrentlySorted = activeSortKey === col.key && !!activeSortDir

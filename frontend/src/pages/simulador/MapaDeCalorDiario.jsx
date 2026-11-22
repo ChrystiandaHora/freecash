@@ -228,8 +228,8 @@ export default function MapaDeCalorDiario({
               </div>
             </div>
           ) : showHeatmapTable ? (
-            <div className="max-h-130 overflow-auto">
-              <table className="w-full border-collapse text-left text-sm">
+            <div className="tabela-moldura max-h-130 overflow-auto">
+              <table className="tabela text-left">
                 <caption className="pb-3 text-left text-xs text-muted-foreground">
                   Dias com algum lançamento previsto ou simulado. Dias omitidos não têm
                   movimento e mantêm o acumulado do dia anterior. O acumulado parte de

@@ -458,7 +458,7 @@ export default function EventoDetalhe() {
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left">
+                  <table className="tabela text-xs text-left">
                     <thead className="bg-muted/50 border-y border-border/60 text-muted-foreground uppercase text-[10px] tracking-wider">
                       <tr>
                         <th className="py-2.5 px-4">Status</th>

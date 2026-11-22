@@ -543,8 +543,8 @@ export default function AtivoDetalhes() {
             tabIndex={0}
             className="space-y-4 animate-in fade-in duration-200"
           >
-            <div className="overflow-x-auto rounded-xl border border-border/40">
-              <table className="w-full text-xs text-left border-collapse">
+            <div className="tabela-moldura">
+              <table className="tabela text-xs text-left">
                 <caption className="sr-only">
                   Histórico de operações registradas para {ativo.ticker}
                 </caption>

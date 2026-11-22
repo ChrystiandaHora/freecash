@@ -94,8 +94,8 @@ function DRETable({ ano, data }) {
   const margin = receitaBruta > 0 ? (lucroLiquido / receitaBruta * 100).toFixed(1) : 0;
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-border/40">
-      <table className="w-full text-left border-collapse">
+    <div className="tabela-moldura">
+      <table className="tabela text-left">
         {/* Caption */}
         <thead>
           <tr className="bg-muted/60 border-b border-border/40">
@@ -154,8 +154,8 @@ function DRETable({ ano, data }) {
 /* ─────────────────────────── Fallback DRE when API not available ─────────────────────────── */
 function FallbackDRETable({ ano }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border/40">
-      <table className="w-full text-left border-collapse">
+    <div className="tabela-moldura">
+      <table className="tabela text-left">
         <thead>
           <tr className="bg-muted/60 border-b border-border/40">
             <th className="py-3.5 px-6 text-xs font-bold text-muted-foreground uppercase tracking-widest">
@@ -499,8 +499,8 @@ export default function Relatorios() {
                   )}
 
                   {section.id === 'cashflow' && (
-                    <div className="overflow-x-auto rounded-xl border border-border/40">
-                      <table className="w-full text-left border-collapse">
+                    <div className="tabela-moldura">
+                      <table className="tabela text-left">
                         <thead>
                           <tr className="bg-muted/60 border-b border-border/40">
                             <th className="py-3.5 px-6 text-xs font-bold text-muted-foreground uppercase tracking-widest">Fluxo de Caixa — {ano}</th>
@@ -551,8 +551,8 @@ export default function Relatorios() {
                             <summary className="cursor-pointer text-xs font-semibold text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded">
                               Ver dados do mapa de calor em tabela
                             </summary>
-                            <div className="mt-3 overflow-x-auto rounded-xl border border-border/40">
-                              <table className="w-full text-xs text-left border-collapse">
+                            <div className="mt-3 tabela-moldura">
+                              <table className="tabela text-xs text-left">
                                 <caption className="sr-only">
                                   Total de despesas por dia da semana nos últimos 6 meses
                                 </caption>

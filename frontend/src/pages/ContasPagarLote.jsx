@@ -180,7 +180,7 @@ export default function ContasPagarLote() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left border-collapse min-w-[700px]">
+              <table className="tabela text-xs text-left min-w-[700px]">
                 <thead>
                   <tr className="border-b border-border/40 bg-muted/40 text-muted-foreground font-semibold">
                     <th scope="col" className="px-5 py-3 w-12 text-center">#</th>

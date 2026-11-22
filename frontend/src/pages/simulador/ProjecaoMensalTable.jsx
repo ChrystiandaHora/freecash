@@ -15,7 +15,7 @@ export default function ProjecaoMensalTable({ isLoading, monthlyData, onVerDetal
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm">
+          <table className="tabela text-left">
             <thead>
               <tr className="border-b border-border/80 text-muted-foreground text-xs font-semibold uppercase tracking-wider">
                 <th className="py-3 px-4">Mês</th>
