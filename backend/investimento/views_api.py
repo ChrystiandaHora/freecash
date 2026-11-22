@@ -16,9 +16,8 @@ from rest_framework.response import Response
 from rest_framework.decorators import action
 from django.db import transaction as db_transaction
 from django.db.models import (
-    Count, DecimalField, Exists, ExpressionWrapper, F, OuterRef, Prefetch, Q, Sum,
+    DecimalField, F, Prefetch, Sum,
 )
-from django.db.models.functions import Coalesce
 from rest_framework.exceptions import ValidationError
 from django.utils import timezone
 
@@ -43,6 +42,12 @@ from .serializers import (
     TransferenciaSerializer,
 )
 from .calculators import gravar_serie_cotacoes
+from .querysets import (
+    ativos_com_cotacao,
+    ativos_para_serializar,
+    carteiras_anotadas,
+    prefetch_ativo_e_carteira,
+)
 from .services.dashboard_service import DashboardInvestimentoService
 from .services.sinais_service import (
     avaliar_posicoes,
@@ -107,21 +112,7 @@ class CarteiraViewSet(viewsets.ModelViewSet):
             QuerySet: Carteiras do usuário, com as arquivadas incluídas por padrão.
         """
         # Anotado no queryset, não em method field: lá seria uma consulta por carteira
-        custo = ExpressionWrapper(
-            F("posicoes__quantidade") * F("posicoes__preco_medio"),
-            output_field=DecimalField(max_digits=19, decimal_places=4),
-        )
-        queryset = Carteira.objects.filter(usuario=self.request.user).annotate(
-            valor_investido=Coalesce(Sum(custo), Decimal(0)),
-            ativos_com_posicao=Count(
-                "posicoes", filter=Q(posicoes__quantidade__gt=0), distinct=True
-            ),
-            # `Exists` em vez de `obj.transacoes.exists()` no serializer: aquele era
-            # uma consulta por carteira, e a tela lista todas de uma vez.
-            tem_transacoes=Exists(
-                Transacao.objects.filter(carteira=OuterRef("pk"))
-            ),
-        )
+        queryset = carteiras_anotadas(Carteira.objects.filter(usuario=self.request.user))
         if self.request.query_params.get("ativas") in ("1", "true"):
             queryset = queryset.filter(ativa=True)
         return queryset
@@ -169,13 +160,15 @@ class PosicaoCarteiraViewSet(
         Returns:
             QuerySet: Posições em carteira do usuário.
         """
-        queryset = PosicaoCarteira.objects.filter(
-            usuario=self.request.user
-        ).select_related(
-            "carteira",
-            "ativo__subcategoria__categoria__classe",
-            "ativo__detalhe_renda_fixa",
-        )
+        queryset = PosicaoCarteira.objects.filter(usuario=self.request.user)
+        if self.action == "list":
+            queryset = queryset.prefetch_related(*prefetch_ativo_e_carteira(self.request.user))
+        else:
+            queryset = queryset.select_related(
+                "carteira",
+                "ativo__subcategoria__categoria__classe",
+                "ativo__detalhe_renda_fixa",
+            )
         carteira_id = carteira_do_request(self.request)
         if carteira_id:
             queryset = queryset.filter(carteira_id=carteira_id)
@@ -270,6 +263,9 @@ class AtivoViewSet(viewsets.ModelViewSet):
         queryset = Ativo.objects.filter(usuario=self.request.user).select_related(
             "subcategoria__categoria__classe", "detalhe_renda_fixa"
         )
+        # Só na listagem: ações que gravam cotação e serializam a instância leriam a anotação velha
+        if self.action == "list":
+            queryset = ativos_para_serializar(queryset)
 
         carteira_id = carteira_do_request(self.request)
         if carteira_id:
@@ -484,11 +480,15 @@ class TransacaoInvestimentoViewSet(viewsets.ModelViewSet):
         Returns:
             QuerySet: Transações de investimentos do usuário.
         """
-        queryset = Transacao.objects.filter(usuario=self.request.user).select_related(
-            "carteira",
-            "ativo__subcategoria__categoria__classe",
-            "ativo__detalhe_renda_fixa",
-        )
+        queryset = Transacao.objects.filter(usuario=self.request.user)
+        if self.action == "list":
+            queryset = queryset.prefetch_related(*prefetch_ativo_e_carteira(self.request.user))
+        else:
+            queryset = queryset.select_related(
+                "carteira",
+                "ativo__subcategoria__categoria__classe",
+                "ativo__detalhe_renda_fixa",
+            )
         ativo_id = self.request.query_params.get("ativo")
         if ativo_id:
             queryset = queryset.filter(ativo_id=ativo_id)
@@ -713,7 +713,10 @@ class BalanceamentoAPIView(APIView):
             PosicaoCarteira.objects.filter(
                 usuario=request.user, carteira=carteira, ativo__ativo=True
             )
-            .select_related("ativo__subcategoria__categoria__classe")
+            # Ativo com a cotação anotada: `valor_total_atual` e `cotacao_atual` deixam de consultar por posição
+            .prefetch_related(
+                Prefetch("ativo", queryset=ativos_com_cotacao(Ativo.objects.filter(usuario=request.user)))
+            )
             .order_by("ativo__ticker")
         )
 
@@ -839,7 +842,8 @@ class BalanceamentoAPIView(APIView):
         Returns:
             Carteira | None: A carteira explicitamente solicitada em `?carteira=`, ou None se consolidado.
         """
-        carteiras = Carteira.objects.filter(usuario=request.user)
+        # Anotada para o `CarteiraSerializer` do payload não fazer três consultas próprias
+        carteiras = carteiras_anotadas(Carteira.objects.filter(usuario=request.user))
         carteira_id = carteira_do_request(request)
         if carteira_id:
             return carteiras.filter(pk=carteira_id).first()

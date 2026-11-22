@@ -297,6 +297,9 @@ class Ativo(AuditoriaModel):
         Returns:
             Decimal | None: Valor da cotação ou None se não houver registros históricos.
         """
+        # Listagens anotam `cotacao_recente` (investimento/querysets.py); fora delas, consulta
+        if "cotacao_recente" in self.__dict__:
+            return self.cotacao_recente
         ultima = self.cotacoes.order_by("-data", "-criada_em").first()
         if ultima:
             return ultima.valor
@@ -312,9 +315,9 @@ class Ativo(AuditoriaModel):
         Returns:
             Decimal: Valor de mercado da posição.
         """
-        ultima = self.cotacoes.order_by("-data", "-criada_em").first()
-        if ultima:
-            return self.quantidade * ultima.valor
+        cotacao = self.cotacao_atual
+        if cotacao is not None:
+            return self.quantidade * cotacao
         return self.valor_investido
 
     @property

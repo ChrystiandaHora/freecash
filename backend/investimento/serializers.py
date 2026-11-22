@@ -170,9 +170,11 @@ class AtivoSerializer(serializers.ModelSerializer):
 
     def get_historico_cotacoes(self, obj) -> list[dict]:
         """Retorna a série histórica das últimas cotações ordenadas cronologicamente."""
-        recent_cotacoes = list(
-            obj.cotacoes.all().order_by('-data')[:self.LIMITE_HISTORICO_COTACOES]
-        )
+        # Nas listagens vem do Prefetch fatiado de `ativos_para_serializar`
+        recent_cotacoes = getattr(obj, "cotacoes_recentes", None)
+        if recent_cotacoes is None:
+            recent_cotacoes = obj.cotacoes.all().order_by('-data')[:self.LIMITE_HISTORICO_COTACOES]
+        recent_cotacoes = list(recent_cotacoes)
         recent_cotacoes.reverse()
         return [
             {"data": str(c.data), "valor": float(c.valor)}
