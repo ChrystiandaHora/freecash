@@ -59,7 +59,7 @@
  */
 import { useMemo, useRef, useState } from 'react';
 import Chart from 'react-apexcharts';
-import { AlertCircle, LineChart, RefreshCw, RotateCcw, X } from 'lucide-react';
+import { AlertCircle, RefreshCw, RotateCcw, X } from 'lucide-react';
 
 import { useTheme } from '../context/ThemeProvider';
 import { useMoeda } from '../hooks/useMoeda';
@@ -400,18 +400,17 @@ export default function GraficoCotacoesAtivos({
     <section
       data-tour="ativos-grafico"
       aria-labelledby="grafico-cotacoes-titulo"
-      className="bg-card border border-border/40 shadow-sm text-card-foreground rounded-xl p-6 space-y-5"
+      className="secao-cartao min-w-0 space-y-5 rounded-2xl border border-border bg-card p-5 shadow-card sm:p-6"
     >
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <h2
             id="grafico-cotacoes-titulo"
-            className="text-sm font-bold text-foreground flex items-center gap-2 uppercase tracking-wider"
+            className="font-display text-xl font-semibold tracking-tight"
           >
-            <LineChart className="h-4 w-4 text-primary" aria-hidden="true" />
             Como cada ativo se moveu no período
           </h2>
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="mt-1 text-sm text-muted-foreground">
             {LEGENDAS[escala]} Abre com os 2 maiores e os 2 menores retornos entre os{' '}
             {totalUniverso} ativos com cotação, e não segue os filtros da tabela.
           </p>
@@ -603,7 +602,7 @@ export default function GraficoCotacoesAtivos({
       ) : (
         <>
           <div aria-hidden="true">
-            <Chart key={`cotacoes-${valoresOcultos}`} options={opcoes} series={seriesApex} type="line" height={320} />
+            <Chart key={`cotacoes-${resolvedTheme}-${valoresOcultos}`} options={opcoes} series={seriesApex} type="line" height={320} />
           </div>
 
           <p className="text-xs text-muted-foreground">
@@ -621,8 +620,8 @@ export default function GraficoCotacoesAtivos({
             </summary>
             {/* Só monta as células quando aberta */}
             {tabelaAberta && (
-              <div className="overflow-x-auto max-h-96 overflow-y-auto border-t border-border/40">
-                <table className="w-full text-xs text-left border-collapse">
+              <div className="tabela-moldura max-h-96 overflow-y-auto">
+                <table className="tabela text-xs text-left">
                   <caption className="sr-only">
                     {emReais ? 'Cotação de fechamento' : 'Retorno sobre o preço médio'} dos ativos
                     escolhidos, por pregão, {janelaRotulo.toLowerCase()}. Pregão sem cotação repete

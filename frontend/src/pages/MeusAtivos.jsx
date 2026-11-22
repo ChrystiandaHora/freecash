@@ -1,28 +1,25 @@
 /**
- * Tela de Cadastro e Listagem de Ativos Custodiados.
- * 
- * Permite o gerenciamento de ativos individuais na carteira do investidor (Ações, FIIs, Renda Fixa).
- * Disponibiliza interfaces interativas para criar, ler, atualizar e deletar (CRUD) ativos,
- * bem como iniciar ordens de compra/venda vinculadas a cada ticker.
+ * Meus Ativos: cadastro e listagem dos ativos custodiados (ações, FIIs, renda fixa…).
  *
- * @returns {React.JSX.Element} Visualização em tabela com modais flutuantes de cadastro operacional.
+ * Mesma linguagem do painel de investimentos: abertura com o total da carteira em uma
+ * frase e os números rápidos à direita (que seguem os filtros da lista), o gráfico de
+ * cotações na largura toda e a lista em seção com filete, sem cartão em volta. Daqui
+ * se cria, edita, exclui e transfere a custódia de cada ativo.
+ *
+ * @returns {React.JSX.Element} Lista dos ativos da carteira em foco, com gráfico e modais.
  */
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { 
-  Plus, 
-  Pencil, 
-  Trash2, 
-  Search, 
-  Percent, 
-  TrendingUp, 
-  AlertCircle, 
-  CheckCircle2, 
-  RefreshCw, 
-  Gem, 
-  Eye, 
-  EyeOff,
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Search,
+  AlertCircle,
+  CheckCircle2,
+  RefreshCw,
+  Eye,
   ArrowRightLeft
 } from 'lucide-react';
 
@@ -40,6 +37,10 @@ import { Select } from '../components/ui/Select';
 import { Modal } from '../components/ui/Modal';
 import { DataTable } from '../components/ui/DataTable';
 import { Alert } from '../components/ui/Alert';
+import { CabecalhoPagina } from '../components/ui/CabecalhoPagina';
+import { FaixaNumeros } from '../components/ui/FaixaNumeros';
+import { Secao } from '../components/ui/Secao';
+import { SegmentedControl } from '../components/ui/SegmentedControl';
 import GraficoCotacoesAtivos from '../components/GraficoCotacoesAtivos';
 import SeletorCarteira from '../components/SeletorCarteira';
 import TransferenciaCarteiraModal from '../components/TransferenciaCarteiraModal';
@@ -48,6 +49,7 @@ import { useMoeda } from '../hooks/useMoeda';
 import { useSinais } from '../hooks/useSinais';
 import { sinaisPorAtivo } from '../lib/sinais';
 import { SinaisBadges } from '../components/investimentos/SinalBadge';
+import { rotuloCarteira } from '../lib/painelInvestimentos';
 
 // Helper de formatação de porcentagens
 const formatPercentage = (value) => {
@@ -56,6 +58,23 @@ const formatPercentage = (value) => {
   const formatted = num.toFixed(2).replace('.', ',');
   return num >= 0 ? `+${formatted}%` : `${formatted}%`;
 };
+
+/**
+ * Título-frase do cabeçalho: quantos ativos estão em carteira e quanto valem.
+ *
+ * Usa todos os ativos não arquivados da carteira em foco, e não a lista filtrada —
+ * o título não pode mudar a cada tecla da busca. Os números que seguem os filtros
+ * ficam na `FaixaNumeros` ao lado.
+ */
+function FraseAtivos({ quantidade, valor, formatarMoeda }) {
+  if (quantidade === 0) return <>Você ainda não tem ativos em carteira aqui.</>;
+  return (
+    <>
+      {quantidade === 1 ? 'Seu ativo vale ' : `Seus ${quantidade} ativos valem `}
+      <span className="underline decoration-primary decoration-4 underline-offset-8">{formatarMoeda(valor)}</span>
+    </>
+  );
+}
 
 export default function MeusAtivos() {
   const queryClient = useQueryClient();
@@ -111,7 +130,7 @@ export default function MeusAtivos() {
       render: (val) => {
         const rentabilidadePerc = parseFloat(val || 0);
         return (
-          <span className={rentabilidadePerc >= 0 ? 'text-primary' : 'text-rose-500'}>
+          <span className={rentabilidadePerc >= 0 ? 'text-positive' : 'text-negative'}>
             {formatPercentage(rentabilidadePerc)}
           </span>
         );
@@ -380,8 +399,8 @@ export default function MeusAtivos() {
   if (errorAtivos) {
     return (
       <div role="alert" className="flex flex-col items-center justify-center min-h-[70vh] gap-4 text-center max-w-md mx-auto">
-        <AlertCircle className="h-12 w-12 text-destructive" aria-hidden="true" />
-        <h3 className="text-xl font-bold text-foreground">Falha ao ler ativos</h3>
+        <AlertCircle className="h-12 w-12 text-negative" aria-hidden="true" />
+        <h1 className="text-xl font-bold text-foreground">Falha ao ler ativos</h1>
         <p className="text-sm text-muted-foreground">
           Não conseguimos obter comunicação com o servidor de carteiras.
         </p>
@@ -392,127 +411,83 @@ export default function MeusAtivos() {
     );
   }
 
+  const emCarteira = ativos.filter((a) => a.ativo);
+  const qtdArquivados = ativos.length - emCarteira.length;
+  const valorEmCarteira = emCarteira.reduce((sum, item) => sum + parseFloat(item.valor_total_atual || 0), 0);
+  const metasFechadas = Math.abs(totalMeta - 100) <= 0.01;
+
+  // Sob filtro de carteira, o terceiro número é a soma das metas; no consolidado, quantas carteiras há
+  const terceiroNumero = carteiraId
+    ? { rotulo: `Metas (${carteiraSelecionada?.nome || 'Carteira'})`, valor: `${totalMeta.toFixed(1).replace('.', ',')}%` }
+    : { rotulo: 'Custódia', valor: `${carteirasAtivas.length} ${carteirasAtivas.length === 1 ? 'carteira' : 'carteiras'}` };
+
+  const trocarAba = (aba) => {
+    setActiveTab(aba);
+    setSearchTerm('');
+  };
+
   return (
-    <div className="space-y-6 animate-fade-in text-foreground">
-      
-      {/* Cabeçalho */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <Gem className="h-6 w-6 text-primary" />
-            Meus Ativos
-          </h1>
-          <p className="text-xs text-muted-foreground" aria-live="polite">
-            {carteiraSelecionada
-              ? `Exibindo apenas ativos custodiados em «${carteiraSelecionada.nome}»`
-              : 'Gerencie seu portfólio consolidado de ações, renda fixa, fundos e criptoativos.'}
-          </p>
-        </div>
-        
-        <div className="flex items-center gap-3 self-start sm:self-auto">
-          <SeletorCarteira />
-          <Button 
-            data-tour="ativos-atualizar"
-            onClick={() => updateQuotesMutation.mutate()}
-            disabled={updateQuotesMutation.isPending}
-            variant="outline"
-            className="rounded-xl h-10 px-4 gap-2 font-semibold transition-all border border-border/40 hover:bg-accent hover:text-accent-foreground text-foreground shadow-sm active:scale-98"
-          >
-            <RefreshCw className={`h-4 w-4 ${updateQuotesMutation.isPending ? 'animate-spin' : ''}`} />
-            {updateQuotesMutation.isPending ? 'Atualizando...' : 'Atualizar Cotações'}
-          </Button>
+    <div className="mx-auto max-w-[100rem] space-y-8 pb-16 lg:space-y-6">
+      <CabecalhoPagina
+        tituloGrande
+        chamada={carteiraSelecionada ? rotuloCarteira(carteiraSelecionada.nome) : 'Todas as carteiras'}
+        titulo={<FraseAtivos quantidade={emCarteira.length} valor={valorEmCarteira} formatarMoeda={formatarMoeda} />}
+        descricao={(
+          <>
+            {qtdArquivados > 0 && `${qtdArquivados} ${qtdArquivados === 1 ? 'ativo arquivado ou liquidado' : 'ativos arquivados ou liquidados'}. `}
+            Cadastre, edite e acompanhe cada ativo; os números ao lado seguem os filtros da lista.
+          </>
+        )}
+        lateral={(
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <SeletorCarteira id="ativos-filtro-carteira" className="sm:w-auto sm:flex-1" />
+              <Button
+                data-tour="ativos-atualizar"
+                variant="outline"
+                onClick={() => updateQuotesMutation.mutate()}
+                disabled={updateQuotesMutation.isPending}
+                className="gap-2"
+              >
+                <RefreshCw className={`h-4 w-4 ${updateQuotesMutation.isPending ? 'animate-spin' : ''}`} aria-hidden="true" />
+                {updateQuotesMutation.isPending ? 'Atualizando...' : 'Atualizar cotações'}
+              </Button>
+              <Button data-tour="ativos-cadastrar" onClick={openCreateModal} className="gap-2">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Cadastrar ativo
+              </Button>
+            </div>
+            <div data-tour="ativos-resumo" className="space-y-2">
+              <FaixaNumeros itens={[
+                { rotulo: 'Patrimônio alocado', valor: formatarMoeda(totalPatrimonio) },
+                { rotulo: 'Total investido', valor: formatarMoeda(totalInvestido) },
+                terceiroNumero,
+              ]} />
+              {carteiraId ? (
+                <p className={`inline-flex items-center gap-1.5 text-xs font-semibold ${metasFechadas ? 'text-positive' : 'text-warning'}`}>
+                  {metasFechadas
+                    ? <><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Distribuição ideal alinhada (100%)</>
+                    : <><AlertCircle className="h-3.5 w-3.5" aria-hidden="true" /> A soma ideal das metas é 100%</>}
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">Filtre por carteira para acompanhar e balancear metas.</p>
+              )}
+            </div>
+          </>
+        )}
+      />
 
-          <Button 
-            data-tour="ativos-cadastrar"
-            onClick={openCreateModal}
-            className="rounded-xl h-10 px-4 gap-2 bg-primary hover:bg-primary/95 text-primary-foreground font-semibold border-0 shadow-lg shadow-primary/20 transition-all active:scale-98"
-          >
-            <Plus className="h-4 w-4" />
-            Cadastrar Ativo
-          </Button>
-        </div>
-      </div>
-
-      {/* Banner de Sucesso */}
       {successMessage && (
         <Alert variant="success" icon={CheckCircle2} className="animate-in fade-in duration-300">
           <span className="text-sm font-semibold">{successMessage}</span>
         </Alert>
       )}
 
-      {/* Banner de Erro Global */}
       {globalError && (
         <Alert variant="error" icon={AlertCircle} className="animate-in fade-in duration-300">
           <span className="text-sm font-semibold">{globalError}</span>
         </Alert>
       )}
-
-      {/* Grid de Métricas SaaS Flat */}
-      <div data-tour="ativos-resumo" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        
-        <div className="bg-card border border-border/40 shadow-sm text-card-foreground rounded-xl p-6 relative overflow-hidden transition-all hover:shadow-md">
-          <div className="absolute -right-4 -bottom-4 h-16 w-16 opacity-5 text-foreground">
-            <TrendingUp className="h-full w-full" />
-          </div>
-          <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Patrimônio Alocado</p>
-          <h3 className="text-2xl font-bold tracking-tight text-foreground mt-2">
-            {formatarMoeda(totalPatrimonio)}
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1">
-            Total investido originalmente: <span className="font-semibold text-foreground/80">{formatarMoeda(totalInvestido)}</span>
-          </p>
-        </div>
-
-        <div className="bg-card border border-border/40 shadow-sm text-card-foreground rounded-xl p-6 relative overflow-hidden transition-all hover:shadow-md">
-          <div className="absolute -right-4 -bottom-4 h-16 w-16 opacity-5 text-foreground">
-            <Gem className="h-full w-full" />
-          </div>
-          <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Ativos em Carteira</p>
-          <h3 className="text-2xl font-bold tracking-tight text-foreground mt-2">
-            {ativos.filter(a => a.ativo).length} ativos
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1">
-            Arquivados/Liquidados: <span className="font-semibold text-foreground/80">{ativos.filter(a => !a.ativo).length}</span>
-          </p>
-        </div>
-
-        <div className="bg-card border border-border/40 shadow-sm text-card-foreground rounded-xl p-6 relative overflow-hidden transition-all hover:shadow-md">
-          <div className="absolute -right-4 -bottom-4 h-16 w-16 opacity-5 text-foreground">
-            <Percent className="h-full w-full" />
-          </div>
-          <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-            {carteiraId ? `Metas (${carteiraSelecionada?.nome || 'Carteira'})` : 'Custódia & Metas'}
-          </p>
-          {carteiraId ? (
-            <>
-              <h3 className="text-2xl font-bold tracking-tight text-foreground mt-2">
-                {totalMeta.toFixed(1).replace('.', ',')}%
-              </h3>
-              <div className="mt-1">
-                {Math.abs(totalMeta - 100) > 0.01 ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-500">
-                    <AlertCircle className="h-3.5 w-3.5" /> A soma ideal das metas é 100%
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Distribuição ideal alinhada (100%)
-                  </span>
-                )}
-              </div>
-            </>
-          ) : (
-            <>
-              <h3 className="text-2xl font-bold tracking-tight text-foreground mt-2">
-                {carteirasAtivas.length} {carteirasAtivas.length === 1 ? 'carteira' : 'carteiras'}
-              </h3>
-              <p className="text-xs text-muted-foreground mt-1">
-                Filtre por carteira para acompanhar e balancear metas
-              </p>
-            </>
-          )}
-        </div>
-
-      </div>
 
       <GraficoCotacoesAtivos
         key={universoGrafico}
@@ -522,58 +497,38 @@ export default function MeusAtivos() {
         onEscalaChange={setEscalaGrafico}
         dias={janelaDias}
         onDiasChange={setJanelaDias}
-        // Dado de placeholder vira carregamento aqui: o cabeçalho já diz o nome da
-        // carteira nova, e mostrar as linhas da anterior sob ele é indistinguível de
-        // mostrar um número errado.
+        // Placeholder vira carregamento: linhas da carteira anterior sob o nome da nova seriam número errado
         isLoading={loadingHistorico || historicoDesatualizado || ativosDesatualizados}
         isError={errorHistorico}
       />
 
-      {/* Caixa de Visualização Principal */}
-      <div data-tour="ativos-lista" className="bg-card border border-border/40 shadow-sm text-card-foreground rounded-xl p-6 space-y-6">
-        
-        {/* Barra de Filtros e Abas */}
-        <div data-tour="ativos-filtros" className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          
-          {/* Abas — filtro de lista (seleção única), não troca de região da página */}
-          <div role="radiogroup" aria-label="Filtrar por situação do ativo" className="flex border-b border-border/40 self-start">
-            <button
-              role="radio"
-              aria-checked={activeTab === 'ativos'}
-              onClick={() => { setActiveTab('ativos'); setSearchTerm(''); }}
-              className={`px-4 py-2 text-xs uppercase tracking-wider border-b-2 transition-all gap-2 flex items-center ${activeTab === 'ativos' ? 'border-primary text-primary font-extrabold' : 'border-transparent text-muted-foreground hover:text-foreground font-bold'}`}
-            >
-              <Gem className="h-3.5 w-3.5" aria-hidden="true" />
-              Ativos ({ativos.filter(a => a.ativo).length})
-            </button>
-            <button
-              role="radio"
-              aria-checked={activeTab === 'arquivados'}
-              onClick={() => { setActiveTab('arquivados'); setSearchTerm(''); }}
-              className={`px-4 py-2 text-xs uppercase tracking-wider border-b-2 transition-all gap-2 flex items-center ${activeTab === 'arquivados' ? 'border-primary text-primary font-extrabold' : 'border-transparent text-muted-foreground hover:text-foreground font-bold'}`}
-            >
-              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-              Arquivados ({ativos.filter(a => !a.ativo).length})
-            </button>
-          </div>
+      <Secao titulo="Lista de ativos" data-tour="ativos-lista">
+        <div data-tour="ativos-filtros" className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          {/* Filtro de lista (seleção única), não troca de região da página */}
+          <SegmentedControl
+            rotulo="Filtrar por situação do ativo"
+            opcoes={[
+              { valor: 'ativos', rotulo: `Ativos (${emCarteira.length})` },
+              { valor: 'arquivados', rotulo: `Arquivados (${qtdArquivados})` },
+            ]}
+            valor={activeTab}
+            onChange={trocarAba}
+            className="self-start"
+          />
 
-          {/* Filtros */}
-          <div className="flex flex-col sm:flex-row gap-3 flex-1 lg:max-w-xl">
-
+          <div className="flex flex-1 flex-col gap-3 sm:flex-row lg:max-w-xl">
             <div className="relative flex-1">
               <label htmlFor="ativos-busca" className="sr-only">Buscar por ticker ou nome</label>
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input
                 id="ativos-busca"
                 type="search"
-                placeholder="Buscar por Ticker ou Nome..."
+                placeholder="Buscar por ticker ou nome..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-9 h-10 text-xs rounded-xl"
+                className="h-10 rounded-xl pl-9 text-xs"
               />
             </div>
-
-            <SeletorCarteira id="ativos-filtro-carteira" />
 
             <div className="w-full sm:w-56">
               <label htmlFor="ativos-filtro-classe" className="sr-only">Filtrar por classe de ativo</label>
@@ -581,7 +536,7 @@ export default function MeusAtivos() {
                 id="ativos-filtro-classe"
                 value={filterSubcategoria}
                 onChange={(e) => setFilterSubcategoria(e.target.value)}
-                className="h-10 text-xs rounded-xl"
+                className="h-10 rounded-xl text-xs"
               >
                 <option value="">Todas as Classes</option>
                 {subcategorias.map(sc => (
@@ -591,12 +546,9 @@ export default function MeusAtivos() {
                 ))}
               </Select>
             </div>
-
           </div>
-
         </div>
 
-        {/* Tabela de Ativos */}
         <DataTable
           columns={columns}
           data={filteredAtivos}
@@ -604,10 +556,7 @@ export default function MeusAtivos() {
           emptyMessage="Nenhum ativo encontrado nesta aba."
           onFilteredDataChange={setTableFilteredAtivos}
         />
-
-      </div>
-
-
+      </Secao>
 
       {/* MODAL 3: CONFIRMAR EXCLUSÃO */}
       <Modal
@@ -618,8 +567,8 @@ export default function MeusAtivos() {
         size="sm"
       >
         <div className="flex flex-col items-center text-center gap-4">
-          <div className="w-14 h-14 rounded-full bg-destructive/10 flex items-center justify-center animate-pulse">
-            <Trash2 className="h-6 w-6 text-destructive" />
+          <div className="w-14 h-14 rounded-full bg-destructive/10 flex items-center justify-center">
+            <Trash2 className="h-6 w-6 text-destructive" aria-hidden="true" />
           </div>
           <div>
             <h3 className="text-base font-bold text-foreground">Remover Ativo Permanente</h3>
@@ -648,7 +597,7 @@ export default function MeusAtivos() {
               disabled={deleteMutation.isPending} 
               className="flex-1 rounded-xl h-10 text-xs bg-destructive hover:bg-destructive/95 text-destructive-foreground border-0 font-bold"
             >
-              {deleteMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin mx-auto" /> : 'Remover'}
+              {deleteMutation.isPending ? <><RefreshCw className="h-4 w-4 animate-spin mx-auto" aria-hidden="true" /><span className="sr-only">Removendo</span></> : 'Remover'}
             </Button>
           </div>
         </div>
@@ -670,9 +619,6 @@ export default function MeusAtivos() {
           setTimeout(() => setSuccessMessage(''), 3000);
         }}
       />
-
-
-
     </div>
   );
 }
