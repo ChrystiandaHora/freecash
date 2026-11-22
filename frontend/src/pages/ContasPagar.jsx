@@ -5,7 +5,10 @@
  * Oferece ações rápidas para liquidar/pagar compromissos diretamente a partir da listagem
  * e exibe o status de vencimento (Paga, Pendente, Atrasada ou Próxima) com cores representativas.
  *
- * @returns {React.JSX.Element} Tela de controle de contas a pagar contendo KPIs de pendências e tabela CRUD.
+ * O topo segue o padrão do painel: título-frase (`fraseAbertura`) e `FaixaNumeros`,
+ * ambos sobre o conjunto filtrado. Quadro e tabela dividem uma `Secao` com abas.
+ *
+ * @returns {React.JSX.Element} Tela de controle de contas a pagar com resumo, quadro e tabela CRUD.
  */
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -13,7 +16,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Plus, CheckCircle2, AlertCircle, Clock, Loader2,
   CalendarDays, Tag, RefreshCw, Pencil, CreditCard, ExternalLink,
-  Trash2, RotateCcw, KanbanSquare, Table2, Sparkles
+  Trash2, RotateCcw, KanbanSquare, Table2, Sparkles, Layers
 } from 'lucide-react';
 
 import { fetchContasPagar, pagarConta, deleteContaPagar, desfazerPagamentoConta } from '../services/financeiro';
@@ -23,8 +26,11 @@ import { Badge } from '../components/ui/Badge';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
+import { CabecalhoPagina } from '../components/ui/CabecalhoPagina';
+import { FaixaNumeros } from '../components/ui/FaixaNumeros';
+import { Secao } from '../components/ui/Secao';
 import { getCurrentMonthDateRange } from '../lib/utils';
+import { fraseAbertura, resumirContas } from '../lib/contasPagar';
 import { useToast } from '../context/ToastContext';
 import QuadroContasPagar from '../components/contas/QuadroContasPagar';
 import { useMoeda } from '../hooks/useMoeda';
@@ -275,7 +281,7 @@ export default function ContasPagar() {
           {row.eh_fatura_cartao && (
             <span
               title="Fatura de cartão de crédito — valor calculado automaticamente"
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-bold uppercase tracking-wide bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 shrink-0"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
             >
               <CreditCard className="h-2.5 w-2.5" />
               Cartão
@@ -284,7 +290,7 @@ export default function ContasPagar() {
           {row.evento_nome && (
             <span
               title={`Evento: ${row.evento_nome} (fora do orçamento mensal)`}
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shrink-0"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/12 px-2 py-0.5 text-xs font-medium text-warning"
             >
               <Sparkles className="h-2.5 w-2.5" />
               {row.evento_nome}
@@ -310,7 +316,7 @@ export default function ContasPagar() {
       key: 'valor',
       header: 'Valor',
       render: (val) => (
-        <span className="font-semibold text-foreground">
+        <span className="font-display font-semibold tabular-nums text-foreground">
           {formatarMoeda(val)}
         </span>
       ),
@@ -348,7 +354,7 @@ export default function ContasPagar() {
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-8 w-8 p-0 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/20"
+                className="h-8 w-8 p-0 rounded-lg text-positive hover:bg-positive/12"
                 onClick={() => setConfirmId(row.id)}
                 title="Marcar como Pago"
                 aria-label={`Marcar ${row.descricao} como pago`}
@@ -359,7 +365,7 @@ export default function ContasPagar() {
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-8 w-8 p-0 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/20"
+                className="h-8 w-8 p-0 rounded-lg text-warning hover:bg-warning/12"
                 onClick={() => {
                   setDesfazerPagamentoId(row.id)
                   setEditingConta(row)
@@ -376,7 +382,7 @@ export default function ContasPagar() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-8 w-8 p-0 rounded-lg text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20"
+                  className="h-8 w-8 p-0 rounded-lg text-primary hover:bg-primary/10"
                   onClick={() => navigate('/compras-cartao')}
                   title="Ver compras individuais desta fatura"
                   aria-label={`Ver compras individuais da fatura ${row.descricao}`}
@@ -396,7 +402,7 @@ export default function ContasPagar() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-8 w-8 p-0 rounded-lg text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20"
+                  className="h-8 w-8 p-0 rounded-lg text-negative hover:bg-negative/12"
                   onClick={() => { setDeleteId(row.id); setDeletingConta(row); }}
                   title="Excluir fatura e suas compras"
                   aria-label={`Excluir fatura ${row.descricao} e suas compras`}
@@ -420,7 +426,7 @@ export default function ContasPagar() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-8 w-8 p-0 rounded-lg text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20"
+                  className="h-8 w-8 p-0 rounded-lg text-negative hover:bg-negative/12"
                   onClick={() => { setDeleteId(row.id); setDeletingConta(row); }}
                   title="Excluir"
                   aria-label={`Excluir ${row.descricao}`}
@@ -442,107 +448,78 @@ export default function ContasPagar() {
   const contasFiltradas = applyColumnFilters(columns, contasOrdenadas, filtros, filterTypes)
   const filtrosAplicados = describeAppliedFilters(columns, filtros, filterTypes)
 
-  // ─── KPIs ──────────────────────────────────────────────────────────────────
-  // Os três indicadores descrevem o conjunto que está à vista — o mesmo recorte do
-  // filtro, seja na tabela ou no quadro.
-  const contasParaKpis = contasFiltradas
-  const pendentes = (contasParaKpis || []).filter((c) => !c.pago)
-  const atrasadas = (contasParaKpis || []).filter((c) => {
-    if (c.pago || !c.data_vencimento || typeof c.data_vencimento !== 'string') return false
-    const parts = c.data_vencimento.split('-')
-    if (parts.length < 3) return false
-    const [year, month, day] = parts
-    const due = new Date(Number(year), Number(month) - 1, Number(day))
-    due.setHours(0, 0, 0, 0)
-    const today = new Date(); today.setHours(0, 0, 0, 0)
-    return due < today
-  })
-  const totalPendente = pendentes.reduce((acc, c) => acc + Number(c.valor ?? 0), 0)
+  // ─── Resumo ────────────────────────────────────────────────────────────────
+  // Título e faixa descrevem o conjunto à vista: o mesmo recorte do filtro, no quadro e
+  // na tabela — por isso "pago" nunca é a interseção com o mês corrente (ver lib/contasPagar.js).
+  const resumo = resumirContas(contasFiltradas)
+  const frase = fraseAbertura(resumo, formatarMoeda)
+  const corDestaque = { negativo: 'text-negative', aviso: 'text-warning' }[frase.tom] ?? ''
 
-  // Terceiro indicador: o que já foi PAGO dentro do período filtrado.
-  //
-  // Antes ele somava "o mês atual" — mas calculado sobre o conjunto já filtrado, o
-  // que o tornava a interseção entre o período escolhido e o mês corrente. Filtrando
-  // qualquer outro mês, essa interseção é vazia e o card exibia R$ 0,00 com a tabela
-  // cheia. No filtro de julho, os três indicadores mostravam zero para 15 linhas
-  // liquidadas — a tela informava nada.
-  //
-  // Agora os três descrevem o MESMO conjunto: o que está na tabela. "Pago" completa
-  // "pendente" e "atrasadas" e nunca é trivialmente zero quando há linhas.
-  const pagas = (contasParaKpis || []).filter((c) => c.pago)
-  const totalPago = pagas.reduce((acc, c) => acc + Number(c.valor ?? 0), 0)
+  const tituloPagina = isLoading
+    ? 'Carregando suas contas…'
+    : isError
+      ? 'Contas a pagar indisponíveis'
+      : (
+        <>
+          <span className={corDestaque}>{frase.destaque}</span>
+          {frase.complemento && <> {frase.complemento}</>}
+        </>
+      )
+
+  const prefixoFiltro = filtrosAplicados.length > 0 ? 'Contas do filtro.' : 'Todas as contas.'
+  const instrucaoVista = vista === 'kanban'
+    ? `${prefixoFiltro} Arraste um card para Pagas para registrar o pagamento, ou clique nele para editar. As exclusões ficam na Tabela, que usa o mesmo filtro.`
+    : `${prefixoFiltro} Pague, desfaça o pagamento, edite ou exclua pela linha. O filtro vale também para o Kanban.`
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
-            Contas a Pagar
-          </h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">
-            Gerencie suas obrigações financeiras
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={handleAtualizar} disabled={isFetching}>
-            <RefreshCw className={`mr-1.5 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
-            Atualizar
-          </Button>
-          <Button data-tour="contas-pagar-lote" variant="outline" size="sm" onClick={() => navigate('/contas-pagar/lote')}>
-            Cadastro em Lote
-          </Button>
-          <Button data-tour="contas-pagar-nova" size="sm" onClick={() => navigate('/contas-pagar/novo')}>
-            <Plus className="mr-1.5 h-4 w-4" />
-            Nova Conta
-          </Button>
-        </div>
-      </div>
+    <div className="mx-auto max-w-[100rem] space-y-8 pb-16 lg:space-y-6">
+      <CabecalhoPagina
+        tituloGrande
+        chamada="Contas a pagar"
+        titulo={tituloPagina}
+        descricao="O título e os números acompanham o filtro, no quadro e na tabela."
+        lateral={(
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button data-tour="contas-pagar-nova" onClick={() => navigate('/contas-pagar/novo')} className="gap-2">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Nova conta
+              </Button>
+              <Button data-tour="contas-pagar-lote" variant="outline" onClick={() => navigate('/contas-pagar/lote')} className="gap-2">
+                <Layers className="h-4 w-4" aria-hidden="true" />
+                Cadastro em lote
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={handleAtualizar}
+                disabled={isFetching}
+                aria-label="Atualizar contas a pagar"
+                title="Atualizar contas a pagar"
+              >
+                <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />
+              </Button>
+            </div>
+            <FaixaNumeros
+              data-tour="contas-pagar-resumo"
+              itens={[
+                { rotulo: `Pendente · ${resumo.pendentes.quantidade}`, valor: formatarMoeda(resumo.pendentes.total) },
+                {
+                  rotulo: `Atrasadas · ${resumo.atrasadas.quantidade}`,
+                  valor: formatarMoeda(resumo.atrasadas.total),
+                  tom: resumo.atrasadas.quantidade > 0 ? 'negativo' : undefined,
+                },
+                {
+                  rotulo: `Pago · ${resumo.pagas.quantidade}`,
+                  valor: formatarMoeda(resumo.pagas.total),
+                  tom: resumo.pagas.quantidade > 0 ? 'positivo' : undefined,
+                },
+              ]}
+            />
+          </>
+        )}
+      />
 
-      {/* KPIs */}
-      <div data-tour="contas-pagar-resumo" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card className="bg-card border border-border/40 shadow-sm text-card-foreground">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-              Total Pendente
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold text-foreground">{formatarMoeda(totalPendente)}</p>
-            <p className="text-xs text-muted-foreground mt-1">{pendentes.length} conta(s) em aberto</p>
-          </CardContent>
-        </Card>
- 
-        <Card className="bg-card border border-amber-500/30 shadow-sm text-card-foreground">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-              Atrasadas
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold text-rose-600 dark:text-rose-400">{atrasadas.length}</p>
-            <p className="text-xs text-muted-foreground mt-1">
-              {formatarMoeda(atrasadas.reduce((a, c) => a + Number(c.valor ?? 0), 0))}
-            </p>
-          </CardContent>
-        </Card>
- 
-        <Card className="bg-card border border-border/40 shadow-sm text-card-foreground">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-              Pago no Período
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold text-foreground">{formatarMoeda(totalPago)}</p>
-            <p className="text-xs text-muted-foreground mt-1">
-              {pagas.length} conta(s) liquidada(s)
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Error state */}
       {isError && (
         <Alert variant="error">
           Não foi possível carregar as contas. Verifique a conexão com a API.
@@ -556,75 +533,73 @@ export default function ContasPagar() {
         </Alert>
       )}
 
-      {/* Abas — padrão WAI-ARIA de tabs: troca a região visível, navegável por setas */}
-      <div data-tour="contas-pagar-vistas" role="tablist" aria-label="Visão das contas a pagar" className="flex border-b border-border/40 self-start">
-        {TABS.map((tab, index) => {
-          const { Icon } = tab
-          const ativa = vista === tab.id
-          return (
-            <button
-              key={tab.id}
-              id={`tab-${tab.id}`}
-              role="tab"
-              type="button"
-              aria-selected={ativa}
-              aria-controls={`painel-${tab.id}`}
-              // Só a aba ativa fica na ordem de tabulação; as demais vêm pelas setas.
-              tabIndex={ativa ? 0 : -1}
-              onClick={() => trocarVista(tab.id)}
-              onKeyDown={(e) => handleTabKeyDown(e, index)}
-              className={`flex items-center gap-2 px-4 py-2.5 text-xs uppercase tracking-wider border-b-2 transition-all ${ativa ? 'border-primary text-primary font-extrabold' : 'border-transparent text-muted-foreground hover:text-foreground font-bold'}`}
-            >
-              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-              {tab.label}
-            </button>
-          )
-        })}
-      </div>
-
-      {/* Painel: Kanban */}
-      {vista === 'kanban' && (
-        <div data-tour="contas-pagar-quadro" id="painel-kanban" role="tabpanel" aria-labelledby="tab-kanban" tabIndex={0} className="space-y-4">
-          <div className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-4 py-2.5 text-sm text-primary">
-            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <p>
-              {filtrosAplicados.length > 0 ? 'Mostrando as contas do filtro abaixo.' : 'Mostrando todas as contas.'}{' '}
-              Arraste um card para <strong>"Pagas"</strong> para registrar o pagamento, ou
-              clique no card para editá-lo. O filtro vale também para a <strong>Tabela</strong>,
-              onde ficam as exclusões.
-            </p>
+      <Secao
+        titulo="Suas contas"
+        descricao={instrucaoVista}
+        acoes={(
+          // Tablist (e não SegmentedControl): troca a região visível, navegável por setas
+          <div data-tour="contas-pagar-vistas" role="tablist" aria-label="Visão das contas a pagar" className="inline-flex gap-1 rounded-full bg-muted p-1">
+            {TABS.map((tab, index) => {
+              const { Icon } = tab
+              const ativa = vista === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  id={`tab-${tab.id}`}
+                  role="tab"
+                  type="button"
+                  aria-selected={ativa}
+                  aria-controls={`painel-${tab.id}`}
+                  // Só a aba ativa fica na ordem de tabulação; as demais vêm pelas setas
+                  tabIndex={ativa ? 0 : -1}
+                  onClick={() => trocarVista(tab.id)}
+                  onKeyDown={(e) => handleTabKeyDown(e, index)}
+                  className={`flex min-h-9 items-center gap-2 rounded-full px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-4 ${
+                    ativa ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  {tab.label}
+                </button>
+              )
+            })}
           </div>
-          <FilterToolbar
-            columns={columns}
-            data={contasOrdenadas}
-            filters={filtros}
-            onFilterChange={setFiltros}
-          />
-          {isLoading ? (
-            <p role="status" className="text-sm text-muted-foreground">Carregando contas a pagar...</p>
-          ) : (
-            <QuadroContasPagar contas={contasFiltradas} />
-          )}
-        </div>
-      )}
+        )}
+      >
+        {vista === 'kanban' && (
+          <div data-tour="contas-pagar-quadro" id="painel-kanban" role="tabpanel" aria-labelledby="tab-kanban" tabIndex={0} className="space-y-4 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+            <FilterToolbar
+              columns={columns}
+              data={contasOrdenadas}
+              filters={filtros}
+              onFilterChange={setFiltros}
+            />
+            {isLoading ? (
+              <p role="status" className="text-sm text-muted-foreground">Carregando contas a pagar...</p>
+            ) : (
+              <QuadroContasPagar contas={contasFiltradas} />
+            )}
+          </div>
+        )}
 
-      {/* Painel: Tabela */}
-      {vista === 'tabela' && (
-        <div data-tour="contas-pagar-tabela" id="painel-tabela" role="tabpanel" aria-labelledby="tab-tabela" tabIndex={0}>
-          <DataTable
-            columns={columns}
-            data={tableData}
-            isLoading={isLoading}
-            pageSize={10}
-            filters={filtros}
-            onFilterChange={setFiltros}
-            emptyMessage="Nenhuma conta cadastrada."
-            rowClassName={(row) =>
-              row._fading ? 'opacity-0 scale-95 transition-all duration-500' : ''
-            }
-          />
-        </div>
-      )}
+        {vista === 'tabela' && (
+          <div data-tour="contas-pagar-tabela" id="painel-tabela" role="tabpanel" aria-labelledby="tab-tabela" tabIndex={0} className="rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+            <DataTable
+              columns={columns}
+              data={tableData}
+              isLoading={isLoading}
+              pageSize={10}
+              filters={filtros}
+              onFilterChange={setFiltros}
+              caption="Contas a pagar"
+              emptyMessage="Nenhuma conta cadastrada."
+              rowClassName={(row) =>
+                row._fading ? 'opacity-0 scale-95 transition-all duration-500' : ''
+              }
+            />
+          </div>
+        )}
+      </Secao>
 
       {/* ─── Modal: Confirmar Pagamento ────────────────────────────────────────── */}
       <Modal
@@ -640,12 +615,11 @@ export default function ContasPagar() {
           <Button
             onClick={() => pagarMutation.mutate(confirmId)}
             disabled={pagarMutation.isPending}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground border-0"
           >
             {pagarMutation.isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
-              <CheckCircle2 className="mr-2 h-4 w-4" />
+              <CheckCircle2 className="mr-2 h-4 w-4" aria-hidden="true" />
             )}
             Confirmar Pagamento
           </Button>
@@ -670,12 +644,12 @@ export default function ContasPagar() {
           <Button
             onClick={() => deleteMutation.mutate(deleteId)}
             disabled={deleteMutation.isPending}
-            className="bg-rose-600 hover:bg-rose-700 text-white border-0"
+            variant="destructive"
           >
             {deleteMutation.isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
-              <Trash2 className="mr-2 h-4 w-4" />
+              <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
             )}
             Confirmar Exclusão
           </Button>
@@ -700,12 +674,11 @@ export default function ContasPagar() {
           <Button
             onClick={() => desfazerPagamentoMutation.mutate(desfazerPagamentoId)}
             disabled={desfazerPagamentoMutation.isPending}
-            className="bg-amber-600 hover:bg-amber-700 text-white border-0"
           >
             {desfazerPagamentoMutation.isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
-              <RotateCcw className="mr-2 h-4 w-4" />
+              <RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />
             )}
             Confirmar Reversão
           </Button>
