@@ -119,6 +119,96 @@ sumir e conclui que apagou algo.
 
 ---
 
+## Copiar mês
+
+`POST /api/financeiro/contas-pagar/copiar/` ([copia_contas_service.py](../backend/core/services/copia_contas_service.py),
+tela `/contas-pagar/copiar`) repete as despesas avulsas de um mês nos meses seguintes. É
+o caminho para contas fixas cujo valor muda e que o usuário não quer amarrar a uma regra
+de recorrência.
+
+```json
+{
+  "origem": "2026-11",
+  "mes_final": "2027-02",
+  "excluir": [40, 41],
+  "itens": [{
+    "conta_id": 12,
+    "modo_valor": "origem | media2 | media3 | manual",
+    "valor_manual": "135.90",
+    "fontes_media": [8, 10],
+    "substituicoes": {"2026-12": 31},
+    "recriar": ["2026-12"]
+  }]
+}
+```
+
+Resposta `201 {"criadas", "substituidas", "excluidas"}`, ou `400 {"erros": [...]}`, que
+lista um erro por problema encontrado.
+
+**O que pode ser origem.** Pode ser origem uma despesa do mês sem cartão (nem compra,
+nem fatura), sem evento e sem recorrência:
+- A fatura varia a cada mês e é lançada quando fecha.
+- Despesa de evento é pontual e fica fora do orçamento.
+- Ocorrência de recorrência já é projetada pela própria regra, e copiá-la duplicaria os
+  meses futuros.
+
+**Valor.** O valor das cópias pode vir de três lugares:
+- **Origem:** o valor do mês de origem.
+- **Manual:** um valor digitado.
+- **Média:** a média da origem com os lançamentos que o usuário aponta nos meses
+  anteriores. São até um mês anterior em `media2` e até dois em `media3`, no máximo um
+  lançamento por mês. A média usa só os meses apontados e arredonda meio centavo para
+  cima.
+
+Não há reconhecimento automático de "mesma conta" entre meses. Ele exigiria comparar
+descrição e categoria, e erraria em silêncio quando o usuário renomeia uma conta. Por
+isso a escolha é sempre explícita. Pelo mesmo motivo, isso não contraria a regra "gasto
+variável futuro não é estimado" (seção seguinte): quem decide copiar e com qual média é
+o usuário, e o resultado é um lançamento que ele assumiu.
+
+**Substituir.** Em cada mês de destino, o usuário pode apontar uma conta já lançada.
+Nesse caso, só o `valor` dela muda: o vencimento, a descrição e o id ficam como estão.
+O alvo precisa:
+- estar naquele mês;
+- não estar pago;
+- não ser de cartão nem de evento.
+
+Cada conta pode ser escolhida uma vez só. Ocorrência de recorrência pode ser alvo, e
+muda só aquela ocorrência. Se a regra for editada depois, `propagar_edicao` pode
+sobrescrever esse valor; a tela avisa.
+
+**Excluir e recriar.** Os meses listados em `recriar` mudam o que acontece com a conta
+escolhida: em vez de ter o valor atualizado, ela é **excluída**, e uma cópia nova é
+criada no lugar, com a data, a descrição e a categoria da origem. Ocorrência de
+recorrência não pode ser recriada, só ter o valor atualizado. Excluí-la deixaria a
+regra incoerente, e `estender_horizonte_se_necessario` poderia gerá-la de novo. Para
+tirar a conta, pausa-se ou encerra-se a regra.
+
+**Excluir contas já lançadas.** Com muitas contas, ligar uma a uma em `substituicoes` é
+trabalhoso. Por isso o payload aceita, no topo, `excluir: [id]`, uma lista de contas
+dos meses de destino a apagar antes de criar as cópias. A tela mostra essas contas
+como checkboxes por mês, todos desmarcados por padrão, com "excluir todas deste mês" e
+"excluir todas". Uma conta pode ser excluída se:
+- está pendente;
+- não é de cartão, de evento nem de recorrência (pelo motivo acima);
+- está num dos meses de destino;
+- não está escolhida em `substituicoes` (substituir e excluir ao mesmo tempo é
+  contraditório).
+
+Contas pagas nunca aparecem. Tudo entra na mesma transação e na mesma trava das
+substituições.
+
+**Criar.** A conta nova sai com a descrição e a categoria da origem, pendente, no mesmo
+dia do mês. O dia 31 vira o último dia dos meses curtos (`add_months`). Não há vínculo
+com a origem.
+
+**Tudo ou nada.** Validação e gravação rodam na mesma transação, com os alvos travados
+por `select_for_update`. Uma conta paga entre a prévia e a confirmação derruba a cópia
+inteira, em vez de gravar metade. O mês final vai até 12 meses depois da origem, o mesmo
+horizonte da recorrência.
+
+---
+
 ## O que ficou de fora, e por quê
 
 **Orçamento não existe.** Não há modelo, endpoint nem tela. O sistema registra o que
