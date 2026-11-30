@@ -316,11 +316,11 @@ class ContasPagarAPISerializer(serializers.ModelSerializer):
         fields = [
             'id', 'uuid', 'tipo', 'descricao', 'valor', 'data_vencimento',
             'pago', 'data_realizacao', 'categoria', 'cartao',
-            'evento', 'evento_nome',
+            'evento', 'evento_nome', 'recorrencia',
             'data_compra', 'eh_fatura_cartao', 'esta_atrasada',
             'qtd_compras_vinculadas', 'criada_em', 'atualizada_em'
         ]
-        read_only_fields = ['id', 'uuid', 'esta_atrasada', 'criada_em', 'atualizada_em']
+        read_only_fields = ['id', 'uuid', 'recorrencia', 'esta_atrasada', 'criada_em', 'atualizada_em']
 
     def get_qtd_compras_vinculadas(self, obj) -> int:
         """Retorna quantas compras individuais do cartão pertencem a esta fatura.

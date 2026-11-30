@@ -843,6 +843,25 @@ class ContasPagarViewSet(viewsets.ModelViewSet):
             
         return Response({"msg": f"{len(contas_para_criar)} contas registradas com sucesso!"}, status=status.HTTP_201_CREATED)
 
+    @action(detail=False, methods=['post'], url_path='copiar')
+    def copiar(self, request) -> Response:
+        """Copia despesas avulsas de um mês para os meses seguintes (ver docs/contas.md, "Copiar mês").
+
+        Returns:
+            Response: 201 com os totais `criadas`, `substituidas` e `excluidas`, ou 400 com `erros`.
+        """
+        from core.services.copia_contas_service import CopiaInvalida, copiar_contas, interpretar_payload
+
+        try:
+            resultado = copiar_contas(request.user, **interpretar_payload(request.data))
+        except CopiaInvalida as exc:
+            return Response({"erros": exc.erros}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response(
+            {"criadas": resultado.criadas, "substituidas": resultado.substituidas, "excluidas": resultado.excluidas},
+            status=status.HTTP_201_CREATED,
+        )
+
 
 class ReceitasViewSet(viewsets.ModelViewSet):
     """ViewSet especializado no gerenciamento de Receitas (Contas a Receber).
