@@ -43,6 +43,11 @@ export const createContasPagarLote = async (payload) => {
   return data
 }
 
+export const copiarContasPagar = async (payload) => {
+  const { data } = await api.post('/api/financeiro/contas-pagar/copiar/', payload)
+  return data
+}
+
 // ─── Cartões ─────────────────────────────────────────────────────────────────
 
 export const fetchCartoes = async () => {

@@ -41,6 +41,7 @@ import Telao from './pages/Telao';
 import Relatorios from './pages/Relatorios';
 import ContasPagar from './pages/ContasPagar';
 import ContasPagarLote from './pages/ContasPagarLote';
+import ContasPagarCopiar from './pages/ContasPagarCopiar';
 import PipelineKanban from './pages/PipelineKanban';
 import MeusCartoes from './pages/MeusCartoes';
 import Receitas from './pages/Receitas';
@@ -219,6 +220,7 @@ function App() {
                 
                 <Route path="contas-pagar" element={<ContasPagar />} />
                 <Route path="contas-pagar/lote" element={<ContasPagarLote />} />
+                <Route path="contas-pagar/copiar" element={<ContasPagarCopiar />} />
                 <Route path="contas-kanban" element={<PipelineKanban />} />
                 <Route path="cartoes" element={<MeusCartoes />} />
                 <Route path="receitas" element={<Receitas />} />

@@ -12,11 +12,11 @@
  */
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Plus, CheckCircle2, AlertCircle, Clock, Loader2,
   CalendarDays, Tag, RefreshCw, Pencil, CreditCard, ExternalLink,
-  Trash2, RotateCcw, KanbanSquare, Table2, Sparkles, Layers
+  Trash2, RotateCcw, KanbanSquare, Table2, Sparkles, Layers, Copy
 } from 'lucide-react';
 
 import { fetchContasPagar, pagarConta, deleteContaPagar, desfazerPagamentoConta } from '../services/financeiro';
@@ -30,6 +30,7 @@ import { CabecalhoPagina } from '../components/ui/CabecalhoPagina';
 import { FaixaNumeros } from '../components/ui/FaixaNumeros';
 import { Secao } from '../components/ui/Secao';
 import { getCurrentMonthDateRange } from '../lib/utils';
+import { intervaloDoMes } from '../lib/datas';
 import { fraseAbertura, resumirContas } from '../lib/contasPagar';
 import { useToast } from '../context/ToastContext';
 import QuadroContasPagar from '../components/contas/QuadroContasPagar';
@@ -102,9 +103,17 @@ const getStatusInfo = (conta) => {
  * Oferece ações rápidas para quitar/marcar contas como pagas com animação de fading visual de linha
  * e modais dedicados de cadastros com esquemas de validação robustos via Zod e React Hook Form.
  */
+/** Período do filtro ao abrir: o mês "AAAA-MM" recebido, ou o mês atual. */
+function periodoInicial(mes) {
+  if (!/^\d{4}-\d{2}$/.test(mes ?? '')) return getCurrentMonthDateRange()
+  const [ano, m] = mes.split('-').map(Number)
+  return intervaloDoMes(ano, m)
+}
+
 export default function ContasPagar() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const location = useLocation()
   const { addToast } = useToast()
   const { formatarMoeda } = useMoeda()
   const [confirmId, setConfirmId] = useState(null) // ID da conta a quitar
@@ -114,7 +123,8 @@ export default function ContasPagar() {
   const [editingConta, setEditingConta] = useState(null)
   const [fadingIds, setFadingIds] = useState(new Set())
   // Filtro compartilhado pelas duas visões: mudá-lo na tabela também recorta o quadro
-  const [filtros, setFiltros] = useState(() => ({ data_vencimento: getCurrentMonthDateRange() }))
+  // Quem chega de "Copiar mês" abre no primeiro mês de destino (state.mes = "AAAA-MM")
+  const [filtros, setFiltros] = useState(() => ({ data_vencimento: periodoInicial(location.state?.mes) }))
   const [actionError, setActionError] = useState('')
   const [vista, setVista] = useState(lerVistaSalva)
 
@@ -488,6 +498,10 @@ export default function ContasPagar() {
               <Button data-tour="contas-pagar-lote" variant="outline" onClick={() => navigate('/contas-pagar/lote')} className="gap-2">
                 <Layers className="h-4 w-4" aria-hidden="true" />
                 Cadastro em lote
+              </Button>
+              <Button variant="outline" onClick={() => navigate('/contas-pagar/copiar')} className="gap-2">
+                <Copy className="h-4 w-4" aria-hidden="true" />
+                Copiar mês
               </Button>
               <Button
                 variant="outline"
