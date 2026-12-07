@@ -117,6 +117,26 @@ interface precisa explicar: o Extrato lista receitas e **apenas despesas já pag
 desfazer uma despesa faz a linha sair da tela. Sem dizer isso, o usuário vê o registro
 sumir e conclui que apagou algo.
 
+### Receita lançada já recebida
+
+Receita nasce **Prevista**. Há dois caminhos para recebê-la: o botão "Marcar como
+recebido" (na tela Receitas, no Extrato e no Calendário) ou a caixa **"Já recebida"** do
+formulário de Nova Receita, que envia `realizada: true` no `POST /api/financeiro/receitas/`.
+
+A caixa tem três travas, repetidas no frontend ([lib/receitas.js](../frontend/src/lib/receitas.js))
+e no backend (`_aplicar_recebimento_na_criacao` em [views/api.py](../backend/core/views/api.py)):
+
+- **Só receita única.** A recorrente gera ocorrências futuras, e cada uma é recebida no seu mês.
+- **Só na criação.** Na edição o recebimento é pelo botão, que também sabe desfazer.
+- **Data de hoje ou passada.** A data informada vira a `data_realizacao`. Receita futura
+  marcada como recebida põe no saldo dinheiro que não entrou; foi o erro do importador
+  antigo que deixou receitas de set–dez/26 como recebidas.
+
+O backend descarta `transacao_realizada` e `data_realizacao` crus no `POST` e também no
+`PUT`/`PATCH` da receita (`_descartar_campos_de_recebimento`): o estado só muda pela caixa
+na criação ou por liquidar/desfazer, para nenhum cliente contornar a trava de data. Na
+edição, `realizada` é ignorado.
+
 ---
 
 ## Copiar mês
