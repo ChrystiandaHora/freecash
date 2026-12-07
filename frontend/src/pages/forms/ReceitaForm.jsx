@@ -12,6 +12,9 @@ import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 import { CampoCategoria } from '../../components/CampoCategoria';
+import { extrairErros } from '../../lib/apiErros';
+import { paraISO } from '../../lib/datas';
+import { erroDeRecebimento, montarPayloadReceita, podeLancarComoRecebida } from '../../lib/receitas';
 
 const schema = z.object({
   descricao: z.string().min(3, 'Descrição obrigatória (mín. 3 caracteres)'),
@@ -21,6 +24,11 @@ const schema = z.object({
   tipo: z.enum(['unica', 'recorrente']),
   recorrencia: z.string().optional(),
   data_fim: z.string().optional(),
+  realizada: z.boolean().optional(),
+}).superRefine((valores, ctx) => {
+  // Na recorrente a caixa fica oculta e o payload descarta `realizada`; não há o que travar
+  const erro = valores.tipo === 'unica' ? erroDeRecebimento(valores, paraISO(new Date())) : null;
+  if (erro) ctx.addIssue({ code: 'custom', path: ['data_recebimento'], message: erro });
 });
 
 export default function ReceitaForm() {
@@ -31,10 +39,11 @@ export default function ReceitaForm() {
 
   const { register, control, handleSubmit, reset, watch, setValue, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { tipo: 'unica', categoria: '' },
+    defaultValues: { tipo: 'unica', categoria: '', realizada: false },
   });
 
   const watchTipo = watch('tipo');
+  const mostrarRecebida = podeLancarComoRecebida({ isEdit, tipo: watchTipo });
 
   // Query to fetch single record when in edit mode
   const { data: receita, isLoading: isFetching } = useQuery({
@@ -76,12 +85,18 @@ export default function ReceitaForm() {
   });
 
   const onSubmit = (values) => {
+    const payload = montarPayloadReceita(values, { isEdit });
     if (isEdit) {
-      updateMutation.mutate({ id, ...values });
+      updateMutation.mutate({ id, ...payload });
     } else {
-      createMutation.mutate(values);
+      createMutation.mutate(payload);
     }
   };
+
+  const erroSalvar = createMutation.error || updateMutation.error;
+  const mensagemErroSalvar = erroSalvar
+    ? (extrairErros(erroSalvar).porCampo.realizada || 'Erro ao salvar receita. Tente novamente.')
+    : '';
 
   if (isEdit && isFetching) {
     return (
@@ -247,6 +262,26 @@ export default function ReceitaForm() {
                 </div>
               )}
 
+              {mostrarRecebida && (
+                <div className="sm:col-span-2 rounded-lg border border-border/60 bg-muted/30 p-3.5">
+                  <label htmlFor="receita-realizada" className="flex items-start gap-3 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      id="receita-realizada"
+                      {...register('realizada')}
+                      aria-describedby="receita-realizada-dica"
+                      className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary focus:ring-offset-background"
+                    />
+                    <span className="space-y-1">
+                      <span className="block text-sm font-medium text-foreground">Já recebida</span>
+                      <span id="receita-realizada-dica" className="block text-xs text-muted-foreground">
+                        Lança a receita como recebida na data acima, que não pode ser futura.
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              )}
+
               {watchTipo === 'recorrente' && (
                 <div className="space-y-1.5">
                   <label htmlFor="receita-data-fim" className="text-sm font-medium text-foreground">
@@ -258,8 +293,8 @@ export default function ReceitaForm() {
               )}
             </div>
 
-            {(createMutation.isError || updateMutation.isError) && (
-              <p role="alert" className="text-sm text-red-500">Erro ao salvar receita. Tente novamente.</p>
+            {mensagemErroSalvar && (
+              <p role="alert" className="text-sm text-red-500">{mensagemErroSalvar}</p>
             )}
 
             <div className="flex justify-end gap-3 pt-4 border-t border-border/60">
