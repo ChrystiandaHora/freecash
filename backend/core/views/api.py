@@ -17,7 +17,7 @@ from django.db.models.functions import Coalesce, Greatest
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date
-from rest_framework import viewsets, permissions, status
+from rest_framework import viewsets, permissions, serializers, status
 from rest_framework.decorators import action
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -863,6 +863,66 @@ class ContasPagarViewSet(viewsets.ModelViewSet):
         )
 
 
+CAMPOS_DE_RECEBIMENTO = ('transacao_realizada', 'data_realizacao')
+
+
+def _descartar_campos_de_recebimento(data) -> None:
+    """Remove do payload os campos crus de recebimento.
+
+    O estado recebido/previsto só muda pela caixa `realizada` na criação (com trava
+    de data) ou pelos endpoints de liquidar/desfazer, nunca por escrita direta.
+
+    Args:
+        data: Cópia mutável do payload.
+    """
+    for campo in CAMPOS_DE_RECEBIMENTO:
+        data.pop(campo, None)
+
+
+def _aplicar_recebimento_na_criacao(data) -> str | None:
+    """Traduz o `realizada` do formulário de receita para os campos do modelo.
+
+    É a única porta para criar receita já recebida: `transacao_realizada` e
+    `data_realizacao` crus no payload são descartados, para que nenhum cliente
+    contorne a trava de data. A data de recebimento é a própria `data_prevista`.
+
+    Recusa receita recorrente (a regra gera ocorrências futuras, que não podem
+    nascer recebidas) e data futura — receita futura marcada como recebida põe
+    no saldo dinheiro que ainda não entrou.
+
+    Args:
+        data: Cópia mutável do payload, já com `data_prevista` mapeada.
+
+    Returns:
+        Mensagem de erro para o campo `realizada`, ou None se o payload é válido.
+    """
+    _descartar_campos_de_recebimento(data)
+
+    try:
+        realizada = serializers.BooleanField().to_internal_value(data.pop('realizada', False))
+    except serializers.ValidationError:
+        return "Informe verdadeiro ou falso."
+    if not realizada:
+        return None
+
+    if data.get('tipo') == 'recorrente':
+        return (
+            "Receita recorrente não pode ser lançada como recebida; "
+            "marque cada ocorrência ao receber."
+        )
+
+    data_recebimento = parse_date(str(data.get('data_prevista') or ''))
+    if data_recebimento is None:
+        # Sem data válida o serializer recusa com a mensagem do próprio campo
+        return None
+    if data_recebimento > timezone.localdate():
+        return "Receita com data futura não pode ser lançada como recebida."
+
+    data['transacao_realizada'] = True
+    data['data_realizacao'] = data_recebimento.isoformat()
+    return None
+
+
 class ReceitasViewSet(viewsets.ModelViewSet):
     """ViewSet especializado no gerenciamento de Receitas (Contas a Receber).
 
@@ -937,6 +997,10 @@ class ReceitasViewSet(viewsets.ModelViewSet):
         if 'data_recebimento' in data:
             data['data_prevista'] = data['data_recebimento']
 
+        erro_recebimento = _aplicar_recebimento_na_criacao(data)
+        if erro_recebimento:
+            return Response({"realizada": [erro_recebimento]}, status=status.HTTP_400_BAD_REQUEST)
+
         # 2. Resolve or create category name string
         categoria_obj = None
         categoria_nome = data.get('categoria')
@@ -1000,6 +1064,9 @@ class ReceitasViewSet(viewsets.ModelViewSet):
         # 1. Map data_recebimento -> data_prevista
         if 'data_recebimento' in data:
             data['data_prevista'] = data['data_recebimento']
+
+        # Na edição o recebimento só muda por liquidar/desfazer (ver docs/contas.md)
+        _descartar_campos_de_recebimento(data)
 
         # 2. Resolve or create category name string
         categoria_obj = None
