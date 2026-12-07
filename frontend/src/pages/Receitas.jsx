@@ -12,11 +12,12 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Plus, CheckCircle2, Clock,
-  Loader2, RefreshCw, Repeat, Pencil,
-  Trash2
+  Loader2, RefreshCw, Repeat, Trash2
 } from 'lucide-react';
 
 import { fetchReceitas, deleteReceita } from '../services/financeiro';
+import { desfazerLiquidacao, liquidarLancamento } from '../services/planejamento';
+import { TransacoesAcoesLinha } from '../components/transacoes/TransacoesLinha';
 import { DataTable } from '../components/ui/DataTable';
 import { Badge } from '../components/ui/Badge';
 import { Alert } from '../components/ui/Alert';
@@ -85,6 +86,23 @@ export default function Receitas() {
       setDeleteId(null)
       setActionError('Não foi possível excluir a receita. Tente novamente.')
     },
+  })
+
+  const recebimentoMutation = useMutation({
+    mutationFn: (receita) =>
+      receita.realizada ? desfazerLiquidacao(receita.id) : liquidarLancamento(receita.id),
+    onMutate: () => setActionError(''),
+    onSuccess: (_, receita) => {
+      // Recebimento muda saldo e projeção, não só esta lista
+      ['receitas', 'transacoes', 'dashboard', 'saldoAtual', 'planejamento'].forEach((chave) =>
+        queryClient.invalidateQueries({ queryKey: [chave] })
+      )
+      addToast(
+        receita.realizada ? 'Receita voltou para prevista.' : 'Receita marcada como recebida.',
+        'success'
+      )
+    },
+    onError: () => setActionError('Não foi possível atualizar o recebimento. Tente novamente.'),
   })
 
   const handleEdit = (conta) => {
@@ -175,28 +193,15 @@ export default function Receitas() {
       header: 'Ação',
       sortable: false,
       render: (_, row) => (
-        <div className="flex items-center gap-1">
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-8 w-8 p-0 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
-            onClick={() => handleEdit(row)}
-            title="Editar"
-            aria-label={`Editar ${row.descricao}`}
-          >
-            <Pencil className="h-4 w-4" aria-hidden="true" />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-8 w-8 p-0 rounded-lg text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20"
-            onClick={() => setDeleteId(row.id)}
-            title="Excluir"
-            aria-label={`Excluir ${row.descricao}`}
-          >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
+        <TransacoesAcoesLinha
+          descricao={row.descricao || 'receita'}
+          concluido={Boolean(row.realizada)}
+          entrada
+          liquidando={recebimentoMutation.isPending && recebimentoMutation.variables?.id === row.id}
+          onLiquidar={() => recebimentoMutation.mutate(row)}
+          onEditar={() => handleEdit(row)}
+          onExcluir={() => setDeleteId(row.id)}
+        />
       ),
     },
   ]
