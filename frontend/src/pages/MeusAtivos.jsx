@@ -20,7 +20,8 @@ import {
   CheckCircle2,
   RefreshCw,
   Eye,
-  ArrowRightLeft
+  ArrowRightLeft,
+  Banknote
 } from 'lucide-react';
 
 import { 
@@ -44,12 +45,14 @@ import { SegmentedControl } from '../components/ui/SegmentedControl';
 import GraficoCotacoesAtivos from '../components/GraficoCotacoesAtivos';
 import SeletorCarteira from '../components/SeletorCarteira';
 import TransferenciaCarteiraModal from '../components/TransferenciaCarteiraModal';
+import ValorAtualizadoModal from '../components/investimentos/ValorAtualizadoModal';
 import { useCarteira } from '../context/CarteiraProvider';
 import { useMoeda } from '../hooks/useMoeda';
 import { useSinais } from '../hooks/useSinais';
 import { sinaisPorAtivo } from '../lib/sinais';
 import { SinaisBadges } from '../components/investimentos/SinalBadge';
 import { rotuloCarteira } from '../lib/painelInvestimentos';
+import { podeInformarValor } from '../lib/valorAtualizado';
 
 // Helper de formatação de porcentagens
 const formatPercentage = (value) => {
@@ -113,7 +116,8 @@ export default function MeusAtivos() {
       header: 'Cotação',
       className: 'px-5 py-3.5 text-left',
       cellClassName: 'px-5 py-3.5 text-left text-muted-foreground font-semibold',
-      render: (val) => formatarMoeda(val),
+      // Sem cotação (renda fixa ainda sem valor informado), "R$ 0,00" sugeria que o título não vale nada
+      render: (val) => (val == null ? '—' : formatarMoeda(val)),
     },
     {
       key: 'valor_total_atual',
@@ -159,7 +163,19 @@ export default function MeusAtivos() {
               <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           )}
-          <Button 
+          {podeInformarValor(row) && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setValorAtualizadoAtivo(row)}
+              className="h-8 w-8 rounded-lg hover:bg-muted text-muted-foreground hover:text-primary"
+              title="Informar valor atualizado"
+              aria-label={`Informar valor atualizado de ${row.ticker}`}
+            >
+              <Banknote className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          )}
+          <Button
             variant="ghost" 
             size="icon"
             onClick={() => navigate(`/investimentos/ativos/${row.id}`)}
@@ -320,6 +336,7 @@ export default function MeusAtivos() {
 
   const [transferenciaAberta, setTransferenciaAberta] = useState(false);
   const [transferenciaAtivo, setTransferenciaAtivo] = useState(null);
+  const [valorAtualizadoAtivo, setValorAtualizadoAtivo] = useState(null);
 
   const openDeleteModal = (ativo) => {
     setActiveAtivo(ativo);
@@ -618,6 +635,13 @@ export default function MeusAtivos() {
           setSuccessMessage('Transferência de custódia realizada com sucesso!');
           setTimeout(() => setSuccessMessage(''), 3000);
         }}
+      />
+
+      {/* MODAL 5: VALOR ATUALIZADO DE RENDA FIXA */}
+      <ValorAtualizadoModal
+        ativo={valorAtualizadoAtivo}
+        onClose={() => setValorAtualizadoAtivo(null)}
+        onSaved={(ativo) => handleShowSuccess(`Valor atualizado de ${ativo.ticker} salvo.`)}
       />
     </div>
   );

@@ -149,3 +149,14 @@ export const atualizarAtivo = async (id) => {
   return data;
 };
 
+/**
+ * Informa o valor atualizado de uma posição de renda fixa, que vira a cotação do dia.
+ *
+ * @param {{id: number, valor: number, data: string}} payload - Valor da posição inteira e data AAAA-MM-DD.
+ * @returns {Promise<{data: string, cotacao: string}>}
+ */
+export const informarValorAtualizado = async ({ id, valor, data }) => {
+  const { data: resposta } = await api.post(`/api/investimentos/ativos/${id}/valor-atualizado/`, { valor, data });
+  return resposta;
+};
+
