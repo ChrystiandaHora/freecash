@@ -19,6 +19,7 @@ from .models import (
     PosicaoCarteira,
     Transacao,
 )
+from .services.valor_atualizado import aceita_valor_manual
 
 DETALHE_RENDA_FIXA_FIELDS = ("data_vencimento", "emissor", "indexador", "taxa")
 
@@ -136,7 +137,8 @@ class AtivoSerializer(serializers.ModelSerializer):
     """
     subcategoria_detalhe = SubcategoriaAtivoSerializer(source='subcategoria', read_only=True)
     valor_total = serializers.DecimalField(max_digits=19, decimal_places=4, read_only=True)
-    cotacao_atual = serializers.DecimalField(max_digits=19, decimal_places=4, read_only=True)
+    cotacao_atual = serializers.DecimalField(max_digits=19, decimal_places=8, read_only=True)
+    aceita_valor_manual = serializers.SerializerMethodField()
     valor_total_atual = serializers.DecimalField(max_digits=19, decimal_places=4, read_only=True)
     rentabilidade = serializers.DecimalField(max_digits=19, decimal_places=4, read_only=True)
     rentabilidade_percentual = serializers.DecimalField(max_digits=19, decimal_places=4, read_only=True)
@@ -160,13 +162,17 @@ class AtivoSerializer(serializers.ModelSerializer):
             'data_vencimento', 'emissor', 'indexador', 'taxa', 'moeda', 'ativo', 'tipo_fiscal',
             'quantidade', 'preco_medio', 'valor_total',
             'cotacao_atual', 'valor_total_atual', 'rentabilidade', 'rentabilidade_percentual',
-            'historico_cotacoes', 'criada_em', 'atualizada_em'
+            'aceita_valor_manual', 'historico_cotacoes', 'criada_em', 'atualizada_em'
         ]
         read_only_fields = ['id', 'uuid', 'quantidade', 'preco_medio', 'criada_em', 'atualizada_em']
 
     # Dois meses de pregão. O corte é por quantidade, e não por data, para a série não
     # encolher quando o coletor fica dias sem rodar — ver `JANELA_COTACOES_DIAS` na view.
     LIMITE_HISTORICO_COTACOES = 45
+
+    def get_aceita_valor_manual(self, obj) -> bool:
+        """Se a tela oferece «Informar valor atualizado» (renda fixa sem cotação de mercado)."""
+        return aceita_valor_manual(obj)
 
     def get_historico_cotacoes(self, obj) -> list[dict]:
         """Retorna a série histórica das últimas cotações ordenadas cronologicamente."""
@@ -431,3 +437,13 @@ class TransferenciaSerializer(serializers.Serializer):
         attrs['posicao_origem'] = posicao
         return attrs
 
+
+class ValorAtualizadoSerializer(serializers.Serializer):
+    """Entrada de «Informar valor atualizado»: o valor da posição inteira numa data.
+
+    Só valida o formato; as regras (valor positivo, data passada, posição na data) são
+    de `services.valor_atualizado`, que também as aplica fora da API.
+    """
+
+    valor = serializers.DecimalField(max_digits=17, decimal_places=2)
+    data = serializers.DateField(required=False)

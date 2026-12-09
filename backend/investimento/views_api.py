@@ -40,6 +40,7 @@ from .serializers import (
     PosicaoCarteiraSerializer,
     TransacaoInvestimentoSerializer,
     TransferenciaSerializer,
+    ValorAtualizadoSerializer,
 )
 from .calculators import gravar_serie_cotacoes
 from .querysets import (
@@ -55,6 +56,7 @@ from .services.sinais_service import (
     vendas_de_acoes_no_mes,
 )
 from .sinais import LIMITE_ISENCAO_ACOES, Sinal, TipoSinal
+from .services.valor_atualizado import ValorAtualizadoInvalido, registrar_valor_atualizado
 from .services.yahoo_service import YahooIndisponivel, fetch_historico_yahoo
 
 logger = logging.getLogger("investimento")
@@ -463,6 +465,33 @@ class AtivoViewSet(viewsets.ModelViewSet):
             "count": count,
             "message": f"Histórico de {count} cotações atualizado com sucesso."
         }, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='valor-atualizado')
+    def valor_atualizado(self, request, pk=None) -> Response:
+        """Registra o valor atualizado de uma posição de renda fixa numa data.
+
+        Corpo: `{"valor": "3121.07", "data": "2026-03-10"}`, com `data` opcional (hoje).
+        O valor vira a cotação por título do dia; ver `services.valor_atualizado`.
+
+        Returns:
+            Response: 201 com a data e a cotação gravadas, ou 400 com `error` quando a
+                regra de negócio recusa o valor.
+        """
+        ativo = self.get_object()
+        entrada = ValorAtualizadoSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+
+        try:
+            cotacao = registrar_valor_atualizado(
+                ativo, entrada.validated_data["valor"], entrada.validated_data.get("data")
+            )
+        except ValorAtualizadoInvalido as erro:
+            return Response({"error": str(erro)}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response(
+            {"data": str(cotacao.data), "cotacao": str(cotacao.valor)},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class TransacaoInvestimentoViewSet(viewsets.ModelViewSet):
