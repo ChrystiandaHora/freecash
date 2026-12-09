@@ -420,7 +420,8 @@ class Cotacao(AuditoriaModel):
         related_name="cotacoes",
     )
     data = models.DateField()
-    valor = models.DecimalField(max_digits=19, decimal_places=4)
+    # 8 casas: título de renda fixa vale centavos ou pouco mais de R$ 1, e 4 casas perdiam reais na posição
+    valor = models.DecimalField(max_digits=19, decimal_places=8)
 
     class Meta:
         ordering = ["-data", "-criada_em"]
