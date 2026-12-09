@@ -14,8 +14,9 @@ e confundi-los é o erro mais fácil de cometer aqui.
 | **Cotação** | Quanto o mercado **paga hoje** | Fonte externa | O mercado se move |
 
 `valor_investido` usa o primeiro; `valor_total_atual`, o segundo. A diferença entre eles
-é a rentabilidade. Nenhum dos dois é editável à mão — o preço médio é derivado, e a
-cotação é do mercado.
+é a rentabilidade. O preço médio nunca é editável à mão — é derivado. A cotação também
+não, com uma exceção: renda fixa sem cotação de mercado, cujo valor atualizado o usuário
+informa (ver [Renda fixa: o valor atualizado vem do usuário](#renda-fixa-o-valor-atualizado-vem-do-usuário)).
 
 ---
 
@@ -57,6 +58,55 @@ alternativa seria carregar um SDK inteiro para fazer um GET.
 `atualizar_cotacoes` chama TradingView em lote primeiro. Quem não aparecer lá mas tiver
 CNPJ cai na CVM; quem não tiver nem uma coisa nem outra vira erro na lista devolvida — a
 atualização **não** aborta no primeiro problema, ela reporta o que falhou e segue.
+
+---
+
+## Renda fixa: o valor atualizado vem do usuário
+
+CDB, LCI, LCA e Tesouro não têm ticker de bolsa nem cota na CVM. Nenhuma das três fontes
+os alcança, e sem cotação o fallback de custo (seção abaixo) os mostrava sempre pelo valor
+aplicado: o rendimento acumulado nunca entrava no patrimônio, no ganho de capital do painel
+nem na rentabilidade, e o ganho de capital aparecia menor do que o real.
+
+**Como funciona.** Em Meus Ativos, a ação «Informar valor atualizado» recebe o valor da
+**posição inteira** numa data — o número que a corretora mostra, e que na posição de renda
+fixa da B3 é a coluna «Valor Atualizado CURVA». `registrar_valor_atualizado`
+([valor_atualizado.py](../backend/investimento/services/valor_atualizado.py)) divide esse
+valor pela quantidade **daquela data** e grava o resultado como a `Cotacao` do dia. A
+quantidade é a da data, e não a de hoje: um valor de antes de um aporte, dividido pela
+posição atual, sairia menor do que foi. Informar de novo no mesmo dia substitui.
+
+**Por que virar cotação, e não um campo próprio.** Painel, histórico diário, telão,
+relatórios e listagem já leem a última cotação. Gravando como cotação, todos passam a
+enxergar o rendimento sem nenhuma mudança neles. Um modelo à parte obrigaria cada um
+desses consumidores a aprender uma segunda fonte de preço.
+
+**Quem aceita** (`aceita_valor_manual`, exposto no payload do ativo): tipo fiscal renda
+fixa, **sem** ticker de bolsa (`AAAA11`, `AAAA3F`…) e **sem** CNPJ. Os fundos de
+infraestrutura listados (JURO11, CPTI11) são renda fixa para o IR, mas têm cotação no
+TradingView — um valor informado seria sobrescrito pela próxima atualização.
+
+**Precisão.** `Cotacao.valor` tem 8 casas decimais. Um título de CDB costuma valer pouco
+mais de R$ 1 (ex.: R$ 1,04035667), e há títulos cotados a centavos por unidade; com 4 casas,
+uma posição de 3.000 títulos erraria 13 centavos, e uma de centenas de milhares de unidades
+erraria reais.
+
+**Consequências que valem conhecer:**
+
+- No histórico, antes da primeira data informada o título vale o custo; a partir dela,
+  a cotação informada até a próxima. O gráfico de patrimônio mostra um degrau na data,
+  e não a curva diária dos juros — não há dado para desenhá-la.
+- O valor envelhece. Sem informar de novo, o rendimento dos dias seguintes não aparece.
+- É o mesmo "último preço conhecido × quantidade de hoje" das ações: um aporte feito
+  **depois** da data informada é avaliado pelo preço por título daquela data até que um
+  valor mais novo seja informado. Depois de aportar, informe o valor de novo.
+- `atualizar_cotacoes` só grava quando a fonte encontra o ticker, então nunca apaga nem
+  sobrescreve o valor informado. Os sinais de venda continuam ignorando renda fixa.
+
+**O que ficou de fora:** calcular os juros pela curva do CDI ou do IPCA. Exigiria a série
+do indexador, a taxa contratada e a regra de cada título (dias úteis, carência, IR
+regressivo no valor líquido), e ainda assim divergiria do que a corretora mostra. Informar
+o valor que ela mostra é mais simples e bate com o extrato.
 
 ---
 
