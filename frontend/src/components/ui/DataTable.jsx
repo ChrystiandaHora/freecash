@@ -24,6 +24,7 @@ import {
   applyColumnFilters,
   describeAppliedFilters,
 } from "./columnFilters"
+import { sameRows } from "./sameRows"
 
 const headerLabel = (col) => (typeof col.header === "string" ? col.header : col.key)
 
@@ -441,26 +442,14 @@ const DataTable = ({
   }, [data, columns, filterTypes, filterSignature, manualFiltering])
 
   // --- Notificar o componente pai sobre os dados filtrados ---
+  // Compara o conteúdo, não o id: recarga com valor novo precisa chegar ao pai (ver sameRows)
   const lastEmittedRef = useRef(null)
   useEffect(() => {
     if (!onFilteredDataChange) return
+    if (sameRows(lastEmittedRef.current, filteredData)) return
 
-    const prev = lastEmittedRef.current
-    const curr = filteredData
-
-    if (prev && prev.length === curr.length) {
-      let isSame = true
-      for (let i = 0; i < curr.length; i++) {
-        if (prev[i] !== curr[i] && (prev[i]?.id === undefined || prev[i]?.id !== curr[i]?.id)) {
-          isSame = false
-          break
-        }
-      }
-      if (isSame) return
-    }
-
-    lastEmittedRef.current = curr
-    onFilteredDataChange(curr)
+    lastEmittedRef.current = filteredData
+    onFilteredDataChange(filteredData)
   }, [filteredData, onFilteredDataChange])
 
   // --- Resolução de Ordenação Ativa ---
